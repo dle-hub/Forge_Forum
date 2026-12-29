@@ -46,7 +46,7 @@
 
         <!-- Sağ: mesaj içeriği -->
         <div class="forum-post-content-area">
-            <div class="forum-post-body forum-post-content">
+            <div class="forum-post-body forum-post-content fr-view">
                 {p_text}
             </div>
 

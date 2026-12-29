@@ -109,16 +109,16 @@ if ($subaction == 'results' && $poll_id > 0) {
 
 <div class="panel panel-default">
   <div class="panel-heading">
-    <i class="fa fa-bar-chart position-left"></i> <?php echo $lang['forum_poll_results_title']; ?>
+    <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-chart"/></svg> <?php echo $lang['forum_poll_results_title']; ?>
     <span class="label label-primary position-right"><?php echo $total_votes; ?> <?php echo $lang['forum_poll_th_votes']; ?></span>
   </div>
   <div class="panel-body">
     <h4 style="margin-top:0"><?php echo $question; ?></h4>
     <p class="text-muted" style="margin-bottom:18px">
-      <?php if ($topic_lbl !== ''): ?><i class="fa fa-comments-o"></i> <?php echo $topic_lbl; ?>&nbsp;&nbsp;<?php endif; ?>
+      <?php if ($topic_lbl !== ''): ?><svg class="ic" aria-hidden="true"><use href="#wb-i-comment"/></svg> <?php echo $topic_lbl; ?>&nbsp;&nbsp;<?php endif; ?>
       <?php echo $status_lbl; ?>
-      &nbsp;&nbsp;<i class="fa fa-clock-o"></i> <?php echo $lang['forum_poll_th_end']; ?>: <?php echo htmlspecialchars($end_lbl, ENT_QUOTES, 'UTF-8'); ?>
-      &nbsp;&nbsp;<i class="fa fa-users"></i> <?php echo $lang['forum_poll_total_voters']; ?>: <strong><?php echo $voters; ?></strong>
+      &nbsp;&nbsp;<svg class="ic" aria-hidden="true"><use href="#wb-i-clock"/></svg> <?php echo $lang['forum_poll_th_end']; ?>: <?php echo htmlspecialchars($end_lbl, ENT_QUOTES, 'UTF-8'); ?>
+      &nbsp;&nbsp;<svg class="ic" aria-hidden="true"><use href="#wb-i-users"/></svg> <?php echo $lang['forum_poll_total_voters']; ?>: <strong><?php echo $voters; ?></strong>
     </p>
 
     <?php if (count($options)): ?>
@@ -158,9 +158,9 @@ if ($subaction == 'results' && $poll_id > 0) {
     <?php endif; ?>
   </div>
   <div class="panel-footer">
-    <a href="?mod=forum&action=polls" class="btn bg-grey-400 btn-sm btn-raised"><i class="fa fa-arrow-left position-left"></i><?php echo $lang['forum_poll_back']; ?></a>
-    <a href="?mod=forum&action=polls&subaction=edit&poll_id=<?php echo $poll_id; ?>" class="btn bg-teal btn-sm btn-raised"><i class="fa fa-pencil position-left"></i><?php echo $lang['forum_poll_btn_edit']; ?></a>
-    <a href="?mod=forum&action=polls&poll_id=<?php echo $poll_id; ?>&subaction=clear&user_hash=<?php echo $dle_login_hash; ?>" onclick="return confirm('<?php echo addslashes($lang['forum_poll_confirm_clear']); ?>');" class="btn bg-orange-400 btn-sm btn-raised"><i class="fa fa-eraser position-left"></i><?php echo $lang['forum_poll_btn_clear']; ?></a>
+    <a href="?mod=forum&action=polls" class="btn bg-grey-400 btn-sm btn-raised"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-arrow"/></svg><?php echo $lang['forum_poll_back']; ?></a>
+    <a href="?mod=forum&action=polls&subaction=edit&poll_id=<?php echo $poll_id; ?>" class="btn bg-teal btn-sm btn-raised"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-edit"/></svg><?php echo $lang['forum_poll_btn_edit']; ?></a>
+    <a href="?mod=forum&action=polls&poll_id=<?php echo $poll_id; ?>&subaction=clear&user_hash=<?php echo $dle_login_hash; ?>" onclick="return confirm('<?php echo addslashes($lang['forum_poll_confirm_clear']); ?>');" class="btn bg-orange-400 btn-sm btn-raised"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-brush"/></svg><?php echo $lang['forum_poll_btn_clear']; ?></a>
   </div>
 </div>
     <?php
@@ -294,9 +294,9 @@ if ($subaction == 'edit' && $poll_id > 0) {
 
 <div class="panel panel-default">
   <div class="panel-heading">
-    <i class="fa fa-pencil position-left"></i> <?php echo $lang['forum_poll_edit_title']; ?>
+    <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-edit"/></svg> <?php echo $lang['forum_poll_edit_title']; ?>
     <?php if ($topic_lbl !== ''): ?>
-    <span class="text-muted text-size-small position-right"><i class="fa fa-comments-o"></i> <?php echo $topic_lbl; ?></span>
+    <span class="text-muted text-size-small position-right"><svg class="ic" aria-hidden="true"><use href="#wb-i-comment"/></svg> <?php echo $topic_lbl; ?></span>
     <?php endif; ?>
   </div>
   <form method="post" action="?mod=forum&action=polls&subaction=edit&poll_id=<?php echo $poll_id; ?>" class="form-horizontal">
@@ -341,7 +341,7 @@ if ($subaction == 'edit' && $poll_id > 0) {
       </div>
     </div>
     <div class="panel-footer">
-      <button type="submit" name="save_poll" class="btn bg-teal btn-sm btn-raised"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_poll_save']; ?></button>
+      <button type="submit" name="save_poll" class="btn bg-teal btn-sm btn-raised"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_poll_save']; ?></button>
       <a href="?mod=forum&action=polls" class="btn bg-grey-400 btn-sm btn-raised"><?php echo $lang['forum_poll_cancel']; ?></a>
     </div>
   </form>

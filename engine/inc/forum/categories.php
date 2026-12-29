@@ -277,33 +277,57 @@ function DisplayForumCategories($parentid = 0, $sublevelmarker = false)
         }
     }
     if (count($roots)) {
+        $topic_label = htmlspecialchars($lang['forum_stat_topics'], ENT_QUOTES, "UTF-8");
+        $post_label = htmlspecialchars($lang['forum_stat_posts'], ENT_QUOTES, "UTF-8");
+        $edit_label = htmlspecialchars($lang['forum_btn_edit'], ENT_QUOTES, "UTF-8");
+        $del_label = htmlspecialchars($lang['forum_btn_delete'], ENT_QUOTES, "UTF-8");
+        $toggle_label = htmlspecialchars($lang['forum_btn_collapse'] ?? "Aç / Kapat", ENT_QUOTES, "UTF-8");
+        $del_confirm = htmlspecialchars(addslashes($lang['forum_cat_del_confirm']), ENT_QUOTES, "UTF-8");
         foreach ($roots as $cat) {
+            $cid = intval($cat["id"]);
             $name = htmlspecialchars($cat["name"], ENT_QUOTES, "UTF-8");
-            $icon_html = forum_cat_icon_render_html(
-                $cat["icon"],
-                "position-left",
-            );
+            $icon_html = trim((string) $cat["icon"]) === ""
+                ? ""
+                : (forum_cat_icon_is_image($cat["icon"])
+                    ? forum_cat_icon_render_html($cat["icon"])
+                    : forum_admin_svg_icon($cat["icon"]));
             $tcount = intval($cat["topic_count"]);
             $pcount = intval($cat["post_count"]);
-            $counts = "<div class=\"visible-md-inline-block visible-lg-inline-block mr-20\" style=\"display:inline-block;\">{$lang['forum_stat_topics']}: {$tcount} | {$lang['forum_stat_posts']}: {$pcount}</div>";
+            $has_children = false;
+            foreach ($all_cats as $c) {
+                if (intval($c["parent_id"]) === $cid) {
+                    $has_children = true;
+                    break;
+                }
+            }
+            $edit_url = "?mod=forum&action=categories&cat_id={$cid}";
+            $del_url = "?mod=forum&action=categories&cat_id={$cid}&subaction=delete&user_hash={$dle_login_hash}";
 
-            $out .= "<li class=\"dd-item\" data-id=\"{$cat["id"]}\">";
-            $out .= "<div class=\"dd-handle\"></div>";
-            $out .= "<div class=\"dd-content\">";
-            $out .= "<b>ID:{$cat["id"]}</b> {$icon_html} {$name}";
-            $out .= "<div class=\"pull-right\">{$counts}";
-            $out .= "<a href=\"?mod=forum&action=categories&cat_id={$cat["id"]}\"><i title=\"{$lang['forum_btn_edit']}\" class=\"fa fa-pencil-square-o\"></i></a>&nbsp;&nbsp;";
-            $out .= "<a onclick=\"return confirm('{$lang['forum_cat_del_confirm']}');\" href=\"?mod=forum&action=categories&cat_id={$cat["id"]}&subaction=delete&user_hash={$dle_login_hash}\"><i title=\"{$lang['forum_btn_delete']}\" class=\"fa fa-trash-o text-danger\"></i></a>";
+            $out .= "<li class=\"category-item\" data-id=\"{$cid}\">";
+            $out .= "<div class=\"category-row\">";
+            $out .=
+                "<button type=\"button\" class=\"rowbtn category-toggle\"" .
+                ($has_children ? " aria-expanded=\"true\"" : " disabled") .
+                " aria-label=\"{$toggle_label}\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#wb-i-chev\"/></svg></button>";
+            $out .= "<span class=\"category-id num\">ID:{$cid}</span>";
+            if ($icon_html !== "") {
+                $out .= "<span class=\"forum-cat-icon\">{$icon_html}</span>";
+            }
+            $out .= "<a class=\"category-name\" href=\"{$edit_url}\">{$name}</a>";
+            $out .= "<span class=\"cat-badge category-count num\" data-color=\"" . (($cid % 9) + 1) . "\" data-dle=\"tooltip\" data-tooltip-tone=\"contrast\" data-placement=\"top\" data-tooltip=\"{$topic_label}\" tabindex=\"0\">{$tcount}</span>";
+            $out .= "<span class=\"cat-badge category-count num\" data-color=\"" . ((($cid + 3) % 9) + 1) . "\" data-dle=\"tooltip\" data-tooltip-tone=\"contrast\" data-placement=\"top\" data-tooltip=\"{$post_label}\" tabindex=\"0\">{$pcount}</span>";
+            $out .= "<div class=\"rowact\">";
+            $out .= "<a class=\"rowbtn\" href=\"{$edit_url}\" data-dle=\"tooltip\" data-tooltip-tone=\"contrast\" data-placement=\"top\" data-tooltip=\"{$edit_label}\" aria-label=\"{$edit_label}\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#wb-i-edit\"/></svg></a>";
+            $out .= "<a class=\"rowbtn rowbtn--del\" href=\"{$del_url}\" onclick=\"return confirm('{$del_confirm}');\" data-dle=\"tooltip\" data-tooltip-tone=\"contrast\" data-placement=\"top\" data-tooltip=\"{$del_label}\" aria-label=\"{$del_label}\"><svg class=\"ic\" aria-hidden=\"true\"><use href=\"#wb-i-trash\"/></svg></a>";
             $out .= "</div></div>";
-            $children = DisplayForumCategories($cat["id"], true);
+            $children = DisplayForumCategories($cid, true);
             $out .= $children;
             $out .= "</li>";
         }
         if ($sublevelmarker) {
-            return "<ol class=\"dd-list\">" . $out . "</ol>";
-        } else {
-            return $out;
+            return "<ol class=\"category-children\">" . $out . "</ol>";
         }
+        return $out;
     }
     return "";
 }
@@ -312,233 +336,216 @@ function DisplayForumCategories($parentid = 0, $sublevelmarker = false)
 <!-- ============================================================ -->
 <!-- YENİ KATEGORİ MODAL -->
 <!-- ============================================================ -->
-<div class="modal fade" id="newForumCat" tabindex="-1" role="dialog" aria-labelledby="newForumCatLabel">
-  <div class="modal-dialog modal-lg" role="document">
-    <div class="modal-content">
-      <form method="post" action="?mod=forum&action=categories" autocomplete="off">
-        <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
-        <div class="modal-header ui-dialog-titlebar">
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-          <span class="ui-dialog-title" id="newForumCatLabel"><?php echo $lang['forum_cat_new_title']; ?></span>
-        </div>
-        <div class="modal-body">
-          <div class="form-group">
-            <div class="row">
-              <div class="col-sm-6">
-                <label><?php echo $lang['forum_cat_name']; ?> <span class="text-danger">*</span></label>
-                <div class="input-group">
-                  <input name="cat_name" type="text" dir="auto" class="form-control" maxlength="100" required>
-                  <span class="input-group-addon"><i class="fa fa-question-circle text-primary-600" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_cat_name_desc']; ?>"></i></span>
-                </div>
-              </div>
-              <div class="col-sm-6">
-                <label><?php echo $lang['forum_cat_alt_name']; ?></label>
-                <div class="input-group">
-                  <input name="cat_alt_name" type="text" dir="auto" class="form-control" maxlength="100">
-                  <span class="input-group-addon"><i class="fa fa-question-circle text-primary-600" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_cat_alt_name_desc']; ?>"></i></span>
-                </div>
-              </div>
-            </div>
+<div id="newForumCat" class="forum-modal" style="display:none">
+  <form method="post" action="?mod=forum&action=categories" autocomplete="off">
+    <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+    <div class="forum-modal__body">
+      <div class="srows forum-form-rows">
+        <div class="srow">
+          <div class="srow__t">
+            <label for="forum-new-cat-name"><?php echo $lang['forum_cat_name']; ?> <span class="text-danger">*</span></label>
+            <small><?php echo $lang['forum_cat_name_desc']; ?></small>
           </div>
-          <div class="form-group">
-            <div class="row">
-              <div class="col-sm-12">
-                <label><?php echo $lang['forum_cat_desc']; ?></label>
-                <textarea name="cat_description" dir="auto" class="form-control" style="width:100%;" rows="3"></textarea>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <div class="row">
-              <div class="col-sm-6">
-                <label><?php echo $lang['forum_cat_icon']; ?></label>
-                <?php echo forum_cat_icon_picker("fa-folder-open", "cat_icon_new"); ?>
-              </div>
-              <div class="col-sm-6">
-                <label><?php echo $lang['forum_cat_parent']; ?></label>
-                <select class="uniform" name="cat_parent" data-width="100%" data-live-search="true" data-none-results-text="<?php echo $lang['forum_cat_not_found']; ?>">
-                  <?php echo forum_parentDropdown($all_cats, 0, 0); ?>
-                </select>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <div class="row">
-              <div class="col-sm-6">
-                <label><?php echo $lang['forum_cat_posi']; ?></label>
-                <input name="cat_posi" type="number" class="form-control" value="0">
-              </div>
-              <div class="col-sm-6">
-                <label><?php echo $lang['forum_cat_perms']; ?></label>
-                <input name="cat_permissions" type="text" class="form-control" value="all" maxlength="100">
-                <span class="help-block text-muted text-size-small"><?php echo $lang['forum_cat_perms_desc']; ?></span>
-              </div>
-            </div>
-          </div>
-          <div class="form-group">
-            <label><?php echo $lang['forum_cat_mods']; ?></label>
-            <input name="cat_mods" type="text" class="form-control" value="" maxlength="500" placeholder="admin, moderator2">
-            <span class="help-block text-muted text-size-small"><?php echo $lang['forum_cat_mods_desc']; ?></span>
+          <div class="srow__f">
+            <input id="forum-new-cat-name" name="cat_name" type="text" dir="auto" class="form-control" maxlength="100" required>
           </div>
         </div>
-        <div class="modal-footer" style="margin-top:-1.39em;">
-          <button type="button" class="btn bg-grey-400 btn-sm btn-raised" data-dismiss="modal"><?php echo $lang['forum_btn_cancel']; ?></button>
-          <button type="submit" name="save_cat" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_btn_save']; ?></button>
+        <div class="srow">
+          <div class="srow__t">
+            <label for="forum-new-cat-alt"><?php echo $lang['forum_cat_alt_name']; ?></label>
+            <small><?php echo $lang['forum_cat_alt_name_desc']; ?></small>
+          </div>
+          <div class="srow__f">
+            <input id="forum-new-cat-alt" name="cat_alt_name" type="text" dir="auto" class="form-control" maxlength="100">
+          </div>
         </div>
-      </form>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-new-cat-desc"><?php echo $lang['forum_cat_desc']; ?></label></div>
+          <div class="srow__f">
+            <textarea id="forum-new-cat-desc" name="cat_description" dir="auto" class="classic" style="width:100%;max-width:100%;" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t"><label><?php echo $lang['forum_cat_icon']; ?></label></div>
+          <div class="srow__f"><?php echo forum_cat_icon_picker("fa-folder-open", "cat_icon_new"); ?></div>
+        </div>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-new-cat-parent"><?php echo $lang['forum_cat_parent']; ?></label></div>
+          <div class="srow__f">
+            <select id="forum-new-cat-parent" class="uniform" name="cat_parent" data-width="100%" data-live-search="true" data-none-results-text="<?php echo $lang['forum_cat_not_found']; ?>">
+              <?php echo forum_parentDropdown($all_cats, 0, 0); ?>
+            </select>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-new-cat-posi"><?php echo $lang['forum_cat_posi']; ?></label></div>
+          <div class="srow__f">
+            <input id="forum-new-cat-posi" name="cat_posi" type="number" class="form-control" style="max-width:10.42em;text-align:center;" value="0">
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t">
+            <label for="forum-new-cat-perms"><?php echo $lang['forum_cat_perms']; ?></label>
+            <small><?php echo $lang['forum_cat_perms_desc']; ?></small>
+          </div>
+          <div class="srow__f">
+            <input id="forum-new-cat-perms" name="cat_permissions" type="text" class="form-control" value="all" maxlength="100">
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t">
+            <label for="forum-new-cat-mods"><?php echo $lang['forum_cat_mods']; ?></label>
+            <small><?php echo $lang['forum_cat_mods_desc']; ?></small>
+          </div>
+          <div class="srow__f">
+            <input id="forum-new-cat-mods" name="cat_mods" type="text" class="form-control" value="" maxlength="500" placeholder="admin, moderator2">
+          </div>
+        </div>
+      </div>
     </div>
-  </div>
+    <div class="forum-modal__actions">
+      <button type="button" class="btn btn--ghost btn-sm" data-dle="close"><?php echo $lang['forum_btn_cancel']; ?></button>
+      <button type="submit" name="save_cat" class="btn btn--primary btn-sm"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_btn_save']; ?></button>
+    </div>
+  </form>
 </div>
 
 <!-- ============================================================ -->
 <!-- DÜZENLEME PANELİ -->
 <!-- ============================================================ -->
 <?php if ($cat_id > 0 && $edit_cat): ?>
-<div class="panel panel-default">
-  <div class="panel-heading">
-    <?php echo $lang['forum_cat_edit_title']; ?> <strong><?php echo htmlspecialchars(
-        $edit_cat["name"],
-        ENT_QUOTES,
-        "UTF-8",
-    ); ?></strong>
-    <div class="heading-elements">
-      <ul class="icons-list">
-        <li><a href="?mod=forum&action=categories"><i class="fa fa-times"></i></a></li>
-      </ul>
-    </div>
-  </div>
-  <div class="panel-body">
-    <form method="post" action="?mod=forum&action=categories&cat_id=<?php echo $cat_id; ?>" class="form-horizontal" autocomplete="off">
-      <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_name']; ?> <span class="text-danger">*</span></label>
-        <div class="col-md-10 col-sm-9">
-          <input class="form-control width-350" value="<?php echo htmlspecialchars(
-              $edit_cat["name"],
-              ENT_QUOTES,
-              "UTF-8",
-          ); ?>" maxlength="100" type="text" dir="auto" name="cat_name" required>
+<div class="news-list systemsettings category-page forum-cat-edit">
+  <form method="post" action="?mod=forum&action=categories&cat_id=<?php echo $cat_id; ?>" class="article-form" autocomplete="off">
+    <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+    <div class="panel">
+      <div class="panel__h">
+        <h2><?php echo $lang['forum_cat_edit_title']; ?> <strong><?php echo htmlspecialchars(
+            $edit_cat["name"],
+            ENT_QUOTES,
+            "UTF-8",
+        ); ?></strong></h2>
+        <div class="r">
+          <a class="rowbtn" href="?mod=forum&action=categories" aria-label="<?php echo htmlspecialchars($lang['forum_btn_cancel'], ENT_QUOTES, "UTF-8"); ?>" data-dle="tooltip" data-tooltip-tone="contrast" data-placement="top" data-tooltip="<?php echo htmlspecialchars($lang['forum_btn_cancel'], ENT_QUOTES, "UTF-8"); ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg></a>
         </div>
       </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_alt_name']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <input class="form-control width-350" value="<?php echo htmlspecialchars(
-              $edit_cat["alt_name"],
-              ENT_QUOTES,
-              "UTF-8",
-          ); ?>" maxlength="100" type="text" dir="auto" name="cat_alt_name">
+      <div class="srows">
+        <div class="srow">
+          <div class="srow__t"><label for="forum-edit-cat-name"><?php echo $lang['forum_cat_name']; ?> <span class="text-danger">*</span></label></div>
+          <div class="srow__f">
+            <input id="forum-edit-cat-name" class="form-control" value="<?php echo htmlspecialchars(
+                $edit_cat["name"],
+                ENT_QUOTES,
+                "UTF-8",
+            ); ?>" maxlength="100" type="text" dir="auto" name="cat_name" required>
+          </div>
         </div>
-      </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_desc']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <textarea name="cat_description" dir="auto" class="classic" style="width:100%;max-width:38.19em;" rows="3"><?php echo htmlspecialchars(
-              $edit_cat["description"],
-              ENT_QUOTES,
-              "UTF-8",
-          ); ?></textarea>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-edit-cat-alt"><?php echo $lang['forum_cat_alt_name']; ?></label></div>
+          <div class="srow__f">
+            <input id="forum-edit-cat-alt" class="form-control" value="<?php echo htmlspecialchars(
+                $edit_cat["alt_name"],
+                ENT_QUOTES,
+                "UTF-8",
+            ); ?>" maxlength="100" type="text" dir="auto" name="cat_alt_name">
+          </div>
         </div>
-      </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_icon']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <?php echo forum_cat_icon_picker(
-              $edit_cat["icon"] ?: "fa-folder-open",
-              "cat_icon_edit",
-          ); ?>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-edit-cat-desc"><?php echo $lang['forum_cat_desc']; ?></label></div>
+          <div class="srow__f">
+            <textarea id="forum-edit-cat-desc" name="cat_description" dir="auto" class="classic" style="width:100%;max-width:100%;" rows="3"><?php echo htmlspecialchars(
+                $edit_cat["description"],
+                ENT_QUOTES,
+                "UTF-8",
+            ); ?></textarea>
+          </div>
         </div>
-      </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_parent']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <select class="uniform" name="cat_parent" data-width="350" data-live-search="true" data-none-results-text="<?php echo $lang['forum_cat_not_found']; ?>">
-            <?php echo forum_parentDropdown(
-                $all_cats,
-                intval($edit_cat["parent_id"]),
-                $cat_id,
+        <div class="srow">
+          <div class="srow__t"><label><?php echo $lang['forum_cat_icon']; ?></label></div>
+          <div class="srow__f">
+            <?php echo forum_cat_icon_picker(
+                $edit_cat["icon"] ?: "fa-folder-open",
+                "cat_icon_edit",
             ); ?>
-          </select>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-edit-cat-parent"><?php echo $lang['forum_cat_parent']; ?></label></div>
+          <div class="srow__f">
+            <select id="forum-edit-cat-parent" class="uniform" name="cat_parent" data-width="100%" data-live-search="true" data-none-results-text="<?php echo $lang['forum_cat_not_found']; ?>">
+              <?php echo forum_parentDropdown(
+                  $all_cats,
+                  intval($edit_cat["parent_id"]),
+                  $cat_id,
+              ); ?>
+            </select>
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t"><label for="forum-edit-cat-posi"><?php echo $lang['forum_cat_posi']; ?></label></div>
+          <div class="srow__f">
+            <input id="forum-edit-cat-posi" class="form-control" style="max-width:10.42em;text-align:center;" value="<?php echo intval(
+                $edit_cat["posi"],
+            ); ?>" type="number" name="cat_posi">
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t">
+            <label for="forum-edit-cat-perms"><?php echo $lang['forum_cat_perms']; ?></label>
+            <small><?php echo $lang['forum_cat_perms_desc2']; ?></small>
+          </div>
+          <div class="srow__f">
+            <input id="forum-edit-cat-perms" class="form-control" value="<?php echo htmlspecialchars(
+                $edit_cat["permissions"],
+                ENT_QUOTES,
+                "UTF-8",
+            ); ?>" maxlength="100" type="text" dir="auto" name="cat_permissions">
+          </div>
+        </div>
+        <div class="srow">
+          <div class="srow__t">
+            <label for="forum-edit-cat-mods"><?php echo $lang['forum_cat_mods']; ?></label>
+            <small><?php echo $lang['forum_cat_mods_desc']; ?></small>
+          </div>
+          <div class="srow__f">
+            <input id="forum-edit-cat-mods" class="form-control" value="<?php echo htmlspecialchars($cat_mods_val, ENT_QUOTES, "UTF-8"); ?>" maxlength="500" type="text" dir="auto" name="cat_mods">
+          </div>
         </div>
       </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_posi']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <input class="form-control width-100" value="<?php echo intval(
-              $edit_cat["posi"],
-          ); ?>" type="number" name="cat_posi">
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_perms']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <input class="form-control width-350" value="<?php echo htmlspecialchars(
-              $edit_cat["permissions"],
-              ENT_QUOTES,
-              "UTF-8",
-          ); ?>" maxlength="100" type="text" dir="auto" name="cat_permissions">
-          <span class="help-block text-muted text-size-small"><?php echo $lang['forum_cat_perms_desc2']; ?></span>
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_cat_mods']; ?></label>
-        <div class="col-md-10 col-sm-9">
-          <input class="form-control width-350" value="<?php echo htmlspecialchars($cat_mods_val, ENT_QUOTES, "UTF-8"); ?>" maxlength="500" type="text" dir="auto" name="cat_mods">
-          <span class="help-block text-muted text-size-small"><?php echo $lang['forum_cat_mods_desc']; ?></span>
-        </div>
-      </div>
-  </div>
-  <div class="panel-footer">
-    <button type="submit" name="save_cat" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_btn_update']; ?></button>
-    <a href="?mod=forum&action=categories" class="btn bg-grey-400 btn-sm btn-raised"><?php echo $lang['forum_btn_cancel']; ?></a>
-  </div>
+    </div>
+    <div class="article-save">
+      <button type="submit" name="save_cat" class="btn btn--primary"><svg class="ic" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_btn_update']; ?></button>
+      <a href="?mod=forum&action=categories" class="btn"><?php echo $lang['forum_btn_cancel']; ?></a>
+    </div>
   </form>
 </div>
 <?php endif; ?>
 
 <!-- ============================================================ -->
-<!-- KATEGORİ LİSTESİ (DD Nestable) -->
+<!-- KATEGORİ LİSTESİ -->
 <!-- ============================================================ -->
-<div class="panel panel-default">
-  <div class="panel-heading">
-    <?php echo $lang['forum_cat_list_title']; ?>
-    <div class="heading-elements">
-      <ul class="icons-list">
-        <li><a href="#" data-toggle="modal" data-target="#newForumCat"><i class="fa fa-plus-circle position-left"></i><?php echo $lang['forum_cat_add_btn']; ?></a></li>
-      </ul>
+<div class="panel">
+  <div class="panel__h">
+    <h2><?php echo $lang['forum_cat_list_title']; ?></h2>
+    <div class="r">
+      <button type="button" class="btn btn--primary btn-sm" onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("newForumCat", $lang['forum_cat_new_title'], 820), ENT_QUOTES, "UTF-8"); ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-plus"/></svg><?php echo $lang['forum_cat_add_btn']; ?></button>
     </div>
   </div>
   <?php if (count($all_cats) > 0): ?>
-  <div class="panel-body">
-    <div class="dd" id="forum-nestable">
-      <ol class="dd-list">
-        <?php echo DisplayForumCategories(); ?>
-      </ol>
-    </div>
+  <div class="tablewrap category-tree" id="forum-nestable">
+    <ol class="category-children" id="forum-cat-tree">
+      <?php echo DisplayForumCategories(); ?>
+    </ol>
   </div>
-  <div class="panel-footer">
-    <button class="btn bg-primary-600 btn-sm btn-raised position-left nestable-action" data-action="expand-all"><i class="fa fa-plus-square-o position-left"></i><?php echo $lang['forum_btn_expand']; ?></button>
-    <button class="btn bg-primary-600 btn-sm btn-raised position-left nestable-action" data-action="collapse-all"><i class="fa fa-minus-square-o position-left"></i><?php echo $lang['forum_btn_collapse']; ?></button>
-    <button class="btn bg-teal btn-sm btn-raised position-left" onclick="$('#newForumCat').modal({backdrop: 'static',keyboard: false}); return false;"><i class="fa fa-plus-circle position-left"></i><?php echo $lang['forum_cat_add_btn']; ?></button>
+  <div class="panel__f article-actions">
+    <button type="button" class="btn btn-sm nestable-action" data-action="expand-all"><svg class="ic" aria-hidden="true"><use href="#wb-i-down"/></svg><?php echo $lang['forum_btn_expand']; ?></button>
+    <button type="button" class="btn btn-sm nestable-action" data-action="collapse-all"><svg class="ic" aria-hidden="true"><use href="#wb-i-up"/></svg><?php echo $lang['forum_btn_collapse']; ?></button>
   </div>
   <?php else: ?>
-  <div class="panel-body">
-    <div class="alert alert-info no-margin"><?php echo $lang['forum_cat_no_cats']; ?></div>
-  </div>
-  <div class="panel-footer">
-    <button class="btn bg-teal btn-sm btn-raised position-left" onclick="$('#newForumCat').modal({backdrop: 'static',keyboard: false}); return false;"><i class="fa fa-plus-circle position-left"></i><?php echo $lang['forum_cat_add_btn']; ?></button>
+  <div class="mempty"><svg class="ic" aria-hidden="true"><use href="#wb-i-folder"/></svg><?php echo $lang['forum_cat_no_cats']; ?></div>
+  <div class="panel__f article-actions">
+    <button type="button" class="btn btn--primary btn-sm" onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("newForumCat", $lang['forum_cat_new_title'], 820), ENT_QUOTES, "UTF-8"); ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-plus"/></svg><?php echo $lang['forum_cat_add_btn']; ?></button>
   </div>
   <?php endif; ?>
 </div>
 
 <?php echo forum_cat_icon_assets(); ?>
-<script>
-$(function(){
-    $('#forum-nestable').nestable({maxDepth: 5});
-    $('.nestable-action').on('click', function(e){
-        var action = $(this).data('action');
-        if (action === 'expand-all') $('#forum-nestable').nestable('expandAll');
-        else $('#forum-nestable').nestable('collapseAll');
-    });
-});
-</script>

@@ -148,9 +148,9 @@ function emptyTrash(subtype) {
     <?php echo $lang['forum_trash_title']; ?>
     <div class="heading-elements">
       <div class="btn-group btn-group-xs">
-        <button class="btn bg-danger btn-sm btn-raised" onclick="emptyTrash('all')"><i class="fa fa-trash-o position-left"></i><?php echo $lang['forum_trash_btn_all']; ?></button>
-        <button class="btn bg-warning btn-sm btn-raised" onclick="emptyTrash('topics')"><i class="fa fa-trash-o position-left"></i><?php echo $lang['forum_trash_btn_t']; ?></button>
-        <button class="btn bg-warning btn-sm btn-raised" onclick="emptyTrash('posts')"><i class="fa fa-trash-o position-left"></i><?php echo $lang['forum_trash_btn_p']; ?></button>
+        <button class="btn bg-danger btn-sm btn-raised" onclick="emptyTrash('all')"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-trash"/></svg><?php echo $lang['forum_trash_btn_all']; ?></button>
+        <button class="btn bg-warning btn-sm btn-raised" onclick="emptyTrash('topics')"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-trash"/></svg><?php echo $lang['forum_trash_btn_t']; ?></button>
+        <button class="btn bg-warning btn-sm btn-raised" onclick="emptyTrash('posts')"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-trash"/></svg><?php echo $lang['forum_trash_btn_p']; ?></button>
       </div>
     </div>
   </div>
@@ -159,13 +159,13 @@ function emptyTrash(subtype) {
   <ul class="nav nav-tabs nav-tabs-solid">
     <li class="<?php echo $tab == "topics" ? "active" : ""; ?>">
       <a href="?mod=forum&action=trash&tab=topics">
-        <i class="fa fa-files-o position-left"></i> <?php echo $lang['forum_trash_list_t']; ?>
+        <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-doc"/></svg> <?php echo $lang['forum_trash_list_t']; ?>
         <span class="label label-danger position-right"><?php echo $totalTopics; ?></span>
       </a>
     </li>
     <li class="<?php echo $tab == "posts" ? "active" : ""; ?>">
       <a href="?mod=forum&action=trash&tab=posts">
-        <i class="fa fa-file-text-o position-left"></i> <?php echo $lang['forum_trash_list_p']; ?>
+        <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-doc"/></svg> <?php echo $lang['forum_trash_list_p']; ?>
         <span class="label label-danger position-right"><?php echo $totalPosts; ?></span>
       </a>
     </li>
@@ -207,10 +207,10 @@ function emptyTrash(subtype) {
             <div class="btn-group btn-group-xs">
               <button class="btn bg-teal" onclick="trashAction('restore',<?php echo $t[
                   "id"
-              ]; ?>,'topic')" title="<?php echo $lang['forum_trash_restore']; ?>"><i class="fa fa-undo"></i></button>
+              ]; ?>,'topic')" title="<?php echo $lang['forum_trash_restore']; ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-refresh"/></svg></button>
               <button class="btn btn-danger" onclick="trashAction('hard_delete',<?php echo $t[
                   "id"
-              ]; ?>,'topic')" title="<?php echo $lang['forum_trash_delete']; ?>"><i class="fa fa-times"></i></button>
+              ]; ?>,'topic')" title="<?php echo $lang['forum_trash_delete']; ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg></button>
             </div>
           </td>
         </tr>
@@ -269,10 +269,10 @@ function emptyTrash(subtype) {
             <div class="btn-group btn-group-xs">
               <button class="btn bg-teal" onclick="trashAction('restore',<?php echo $p[
                   "id"
-              ]; ?>,'post')" title="<?php echo $lang['forum_trash_restore']; ?>"><i class="fa fa-undo"></i></button>
+              ]; ?>,'post')" title="<?php echo $lang['forum_trash_restore']; ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-refresh"/></svg></button>
               <button class="btn btn-danger" onclick="trashAction('hard_delete',<?php echo $p[
                   "id"
-              ]; ?>,'post')" title="<?php echo $lang['forum_trash_delete']; ?>"><i class="fa fa-times"></i></button>
+              ]; ?>,'post')" title="<?php echo $lang['forum_trash_delete']; ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg></button>
             </div>
           </td>
         </tr>
@@ -296,6 +296,6 @@ function emptyTrash(subtype) {
 
 <!-- BİLGİ -->
 <div class="alert alert-info mt-20">
-  <i class="fa fa-info-circle position-left"></i>
+  <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-info"/></svg>
   <strong><?php echo $lang['forum_trash_info_title']; ?></strong> <?php echo $lang['forum_trash_info_desc']; ?>
 </div>

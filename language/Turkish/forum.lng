@@ -602,7 +602,7 @@ $lang = array_merge($lang, array (
     'forum_trash_empty_btn'        => "Çöpü Boşalt",
     'forum_trash_restore'          => "Geri Yükle",
     'forum_trash_delete'           => "Kalıcı Sil",
-    'forum_trash_empty'            => "Çöp kutusu boş. <i class=\"fa fa-smile-o\"></i>",
+    'forum_trash_empty'            => "Çöp kutusu boş. <svg class=\"ic\" aria-hidden=\"true\"><use href=\"#wb-i-check\"/></svg>",
     'forum_trash_confirm'          => "Onay",
     'forum_trash_title'            => "Çöp Kutusu / Geri Dönüşüm",
     'forum_trash_btn_all'          => "Tüm Çöpü Boşalt",

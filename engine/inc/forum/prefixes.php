@@ -157,30 +157,24 @@ while ($row = $db->get_row()) {
 <!-- ============================================================ -->
 <!-- YENİ ÖNEK MODAL -->
 <!-- ============================================================ -->
-<div class="modal fade" id="newPrefix" tabindex="-1" role="dialog" aria-labelledby="newPrefixLabel">
-  <div class="modal-dialog modal-lg" role="document">
-    <div class="modal-content">
-      <form method="post" action="?mod=forum&action=prefixes" autocomplete="off">
-        <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
-        <div class="modal-header ui-dialog-titlebar">
-          <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-          <span class="ui-dialog-title" id="newPrefixLabel"><?php echo $lang['forum_prefix_new']; ?></span>
-        </div>
-        <div class="modal-body">
+<div id="newPrefix" class="forum-modal" style="display:none">
+  <form method="post" action="?mod=forum&action=prefixes" autocomplete="off">
+    <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+    <div class="forum-modal__body">
           <div class="form-group">
             <div class="row">
               <div class="col-sm-6">
                 <label><?php echo $lang['forum_prefix_name']; ?> <span class="text-danger">*</span></label>
                 <div class="input-group">
                   <input name="prefix_name" type="text" dir="auto" class="form-control" maxlength="100" required placeholder="<?php echo $lang['forum_prefix_name_ph']; ?>">
-                  <span class="input-group-addon"><i class="fa fa-question-circle text-primary-600" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_prefix_name_help']; ?>"></i></span>
+                  <span class="input-group-addon"><svg class="ic text-primary-600" aria-hidden="true" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_prefix_name_help']; ?>"><use href="#wb-i-info"/></svg></span>
                 </div>
               </div>
               <div class="col-sm-6">
                 <label><?php echo $lang['forum_prefix_color']; ?></label>
                 <div class="input-group">
                   <input name="prefix_color" type="text" dir="auto" class="form-control" maxlength="20" value="#3498db">
-                  <span class="input-group-addon"><i class="fa fa-question-circle text-primary-600" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_prefix_color_help']; ?>"></i></span>
+                  <span class="input-group-addon"><svg class="ic text-primary-600" aria-hidden="true" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_prefix_color_help']; ?>"><use href="#wb-i-info"/></svg></span>
                 </div>
               </div>
             </div>
@@ -191,7 +185,7 @@ while ($row = $db->get_row()) {
                 <label><?php echo $lang['forum_prefix_icon']; ?></label>
                 <div class="input-group">
                   <input name="prefix_icon" type="text" dir="auto" class="form-control" maxlength="100" value="fa-tag">
-                  <span class="input-group-addon"><i class="fa fa-question-circle text-primary-600" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_prefix_icon_help']; ?>"></i></span>
+                  <span class="input-group-addon"><svg class="ic text-primary-600" aria-hidden="true" data-rel="popover" data-trigger="hover" data-placement="auto right" data-content="<?php echo $lang['forum_prefix_icon_help']; ?>"><use href="#wb-i-info"/></svg></span>
                 </div>
               </div>
               <div class="col-sm-6">
@@ -216,14 +210,12 @@ while ($row = $db->get_row()) {
               </div>
             </div>
           </div>
-        </div>
-        <div class="modal-footer" style="margin-top:-1.39em;">
-          <button type="button" class="btn bg-grey-400 btn-sm btn-raised" data-dismiss="modal"><?php echo $lang['forum_btn_cancel']; ?></button>
-          <button type="submit" name="save_prefix" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_btn_save']; ?></button>
-        </div>
-      </form>
     </div>
-  </div>
+    <div class="forum-modal__actions">
+      <button type="button" class="btn btn--ghost btn-sm" data-dle="close"><?php echo $lang['forum_btn_cancel']; ?></button>
+      <button type="submit" name="save_prefix" class="btn btn--primary btn-sm"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_btn_save']; ?></button>
+    </div>
+  </form>
 </div>
 
 <!-- ============================================================ -->
@@ -236,18 +228,14 @@ while ($row = $db->get_row()) {
         $edit_prefix["color"],
         ENT_QUOTES,
         "UTF-8",
-    ); ?>;"><i class="fa <?php echo htmlspecialchars(
-    $edit_prefix["icon"],
-    ENT_QUOTES,
-    "UTF-8",
-); ?> position-left"></i><?php echo htmlspecialchars(
+    ); ?>;"><?php echo forum_admin_svg_icon($edit_prefix["icon"], "position-left"); ?><?php echo htmlspecialchars(
      $edit_prefix["name"],
      ENT_QUOTES,
      "UTF-8",
  ); ?></strong>
     <div class="heading-elements">
       <ul class="icons-list">
-        <li><a href="?mod=forum&action=prefixes"><i class="fa fa-times"></i></a></li>
+        <li><a href="?mod=forum&action=prefixes"><svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg></a></li>
       </ul>
     </div>
   </div>
@@ -316,7 +304,7 @@ while ($row = $db->get_row()) {
       </div>
   </div>
   <div class="panel-footer">
-    <button type="submit" name="save_prefix" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_btn_update']; ?></button>
+    <button type="submit" name="save_prefix" class="btn bg-teal btn-sm btn-raised position-left"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_btn_update']; ?></button>
     <a href="?mod=forum&action=prefixes" class="btn bg-grey-400 btn-sm btn-raised"><?php echo $lang['forum_btn_cancel']; ?></a>
   </div>
   </form>
@@ -331,7 +319,7 @@ while ($row = $db->get_row()) {
     <?php echo $lang['forum_prefix_title']; ?>
     <div class="heading-elements">
       <ul class="icons-list">
-        <li><a href="#" data-toggle="modal" data-target="#newPrefix"><i class="fa fa-plus-circle position-left"></i><?php echo $lang['forum_prefix_btn_add']; ?></a></li>
+        <li><a href="#" onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("newPrefix", $lang['forum_prefix_new'], 820), ENT_QUOTES, "UTF-8"); ?>"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-plus"/></svg><?php echo $lang['forum_prefix_btn_add']; ?></a></li>
       </ul>
     </div>
   </div>
@@ -361,11 +349,7 @@ while ($row = $db->get_row()) {
                 ENT_QUOTES,
                 "UTF-8",
             ); ?>;">
-              <i class="fa <?php echo htmlspecialchars(
-                  $p["icon"],
-                  ENT_QUOTES,
-                  "UTF-8",
-              ); ?> position-left"></i>
+              <?php echo forum_admin_svg_icon($p["icon"], "position-left"); ?>
               <?php echo htmlspecialchars($p["name"], ENT_QUOTES, "UTF-8"); ?>
             </span>
           </td>
@@ -374,11 +358,7 @@ while ($row = $db->get_row()) {
               ENT_QUOTES,
               "UTF-8",
           ); ?></code></td>
-          <td><i class="fa <?php echo htmlspecialchars(
-              $p["icon"],
-              ENT_QUOTES,
-              "UTF-8",
-          ); ?>"></i></td>
+          <td><?php echo forum_admin_svg_icon($p["icon"]); ?></td>
           <td><?php echo $p["cat_id"] > 0
               ? htmlspecialchars($p["cat_name"], ENT_QUOTES, "UTF-8")
               : "<em>" . $lang['forum_prefix_all'] . "</em>"; ?></td>
@@ -416,14 +396,14 @@ while ($row = $db->get_row()) {
     </table>
   </div>
   <div class="panel-footer">
-    <button class="btn bg-teal btn-sm btn-raised position-left" onclick="$('#newPrefix').modal({backdrop: 'static',keyboard: false}); return false;"><i class="fa fa-plus-circle position-left"></i><?php echo $lang['forum_prefix_btn_add']; ?></button>
+    <button class="btn bg-teal btn-sm btn-raised position-left" onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("newPrefix", $lang['forum_prefix_new'], 820), ENT_QUOTES, "UTF-8"); ?>"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-plus"/></svg><?php echo $lang['forum_prefix_btn_add']; ?></button>
   </div>
   <?php else: ?>
   <div class="panel-body">
     <div class="alert alert-info no-margin"><?php echo $lang['forum_prefix_empty']; ?></div>
   </div>
   <div class="panel-footer">
-    <button class="btn bg-teal btn-sm btn-raised position-left" onclick="$('#newPrefix').modal({backdrop: 'static',keyboard: false}); return false;"><i class="fa fa-plus-circle position-left"></i><?php echo $lang['forum_prefix_btn_add']; ?></button>
+    <button class="btn bg-teal btn-sm btn-raised position-left" onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("newPrefix", $lang['forum_prefix_new'], 820), ENT_QUOTES, "UTF-8"); ?>"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-plus"/></svg><?php echo $lang['forum_prefix_btn_add']; ?></button>
   </div>
   <?php endif; ?>
 </div>

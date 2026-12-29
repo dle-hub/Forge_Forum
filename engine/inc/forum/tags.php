@@ -73,7 +73,7 @@ if($pages>1){
       </div>
   </div>
   <div class="panel-footer">
-    <button type="submit" name="save_tag" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_btn_update']; ?></button>
+    <button type="submit" name="save_tag" class="btn bg-teal btn-sm btn-raised position-left"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_btn_update']; ?></button>
     <a href="?mod=forum&action=tags" class="btn bg-grey-400 btn-sm btn-raised"><?php echo $lang['forum_btn_cancel']; ?></a>
   </div>
   </form>

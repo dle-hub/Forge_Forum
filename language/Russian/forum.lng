@@ -602,7 +602,7 @@ $lang = array_merge($lang, array (
     'forum_trash_empty_btn'        => "Очистить корзину",
     'forum_trash_restore'          => "Восстановить",
     'forum_trash_delete'           => "Удалить навсегда",
-    'forum_trash_empty'            => "Корзина пуста. <i class=\"fa fa-smile-o\"></i>",
+    'forum_trash_empty'            => "Корзина пуста. <svg class=\"ic\" aria-hidden=\"true\"><use href=\"#wb-i-check\"/></svg>",
     'forum_trash_confirm'          => "Подтверждение",
     'forum_trash_title'            => "Корзина / восстановление",
     'forum_trash_btn_all'          => "Очистить всю корзину",

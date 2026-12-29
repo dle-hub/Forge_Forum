@@ -602,7 +602,7 @@ $lang = array_merge($lang, array (
     'forum_trash_empty_btn'        => "Empty Trash",
     'forum_trash_restore'          => "Restore",
     'forum_trash_delete'           => "Delete Permanently",
-    'forum_trash_empty'            => "Trash is empty. <i class=\"fa fa-smile-o\"></i>",
+    'forum_trash_empty'            => "Trash is empty. <svg class=\"ic\" aria-hidden=\"true\"><use href=\"#wb-i-check\"/></svg>",
     'forum_trash_confirm'          => "Confirm",
     'forum_trash_title'            => "Trash / Recycle Bin",
     'forum_trash_btn_all'          => "Empty All Trash",

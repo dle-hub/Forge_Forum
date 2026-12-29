@@ -710,8 +710,20 @@ DLE site dili ne ise o klasördeki `forum.lng` otomatik yüklenir (`engine/modul
 
 ## 12. Sürüm
 
-- **Eklenti:** Forge Forum **v1.2.0** (19.10.2026)
+- **Eklenti:** Forge Forum **v1.3.0** (29.12.2026)
 - **Kılavuz:** Şablon etiketleri — Forge Forum motoru ile uyumlu
+- **Uyumluluk:** DataLife Engine **22.0** (`dleversion` 22.0)
+
+**1.3.0 öne çıkanlar:**
+
+- DLE 22 yönetim paneli uyumu: forum bölümü klasik modülde çalışır, `admin_modules['forum'] = false`
+- Ayarlar sayfası DLE 22 `syscon` görünümü (sol sekmeler, canlı arama, tema rengi seçici + palet)
+- Kategori/önek yönetimi DLE 22 tablo-panel görünümü
+- Rütbe ayarları: katlanabilir yeni/düzenle formu, düzgün hizalanmış "Rütbeyi Uygula" butonu
+- FontAwesome → DLE 22 SVG (`#wb-i-*`) ikonları; `forum-admin.js` / `forum-admin.css` varlıkları
+- Admin bölüm ikonu gömülü SVG (`module-forum`); Font Awesome fallback'i `public/editor/froala/fonts/font-awesome.css`
+- "Geçersiz ayarlar. Girilen değerleri kontrol edin." hatası ve tema rengi kaydı düzeltildi
+- Editör içeriği `fr-view` sınıfıyla render edilir; istatistik ızgarası ve kategori başlığı CSS düzeltmeleri
 
 **1.2.0 öne çıkanlar:**
 

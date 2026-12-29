@@ -9,6 +9,10 @@ if (!defined("DATALIFEENGINE")) {
     die("Hacking attempt!");
 }
 
+if (!function_exists("forum_admin_svg_icon")) {
+    include_once ENGINE_DIR . "/inc/forum/admin_ui_helper.php";
+}
+
 if (!function_exists("forum_cat_icon_list")) {
     function forum_cat_icon_list()
     {
@@ -275,7 +279,7 @@ if (!function_exists("forum_cat_icon_picker_preview_inner")) {
     {
         $value = trim((string) $value);
         if ($value === "") {
-            return '<i class="fa fa-folder-open"></i>';
+            return forum_admin_svg_icon("fa-folder-open");
         }
         if (forum_cat_icon_is_image($value)) {
             $url = forum_cat_icon_image_url($value);
@@ -284,7 +288,7 @@ if (!function_exists("forum_cat_icon_picker_preview_inner")) {
                 '" alt="" style="max-width:18px;max-height:18px;object-fit:contain;">';
         }
         $fa = forum_normalize_cat_icon_fa($value);
-        return '<i class="fa ' . htmlspecialchars($fa, ENT_QUOTES, "UTF-8") . '"></i>';
+        return forum_admin_svg_icon($fa);
     }
 }
 
@@ -321,6 +325,10 @@ if (!function_exists("forum_cat_icon_picker")) {
             "UTF-8",
         );
         $preview = forum_cat_icon_picker_preview_inner($value);
+        $ico_auto = forum_admin_svg_icon("fa-magic");
+        $ico_pick = forum_admin_svg_icon("fa-th");
+        $ico_upload = forum_admin_svg_icon("fa-upload", "position-left");
+        $ico_fa = forum_admin_svg_icon("fa-font", "position-left");
 
         $buttons = "";
         foreach (forum_cat_icon_list() as $icon) {
@@ -336,9 +344,9 @@ if (!function_exists("forum_cat_icon_picker")) {
                 $safe .
                 '" title="' .
                 $safe .
-                '"><i class="fa ' .
-                $safe .
-                '"></i></button>';
+                '">' .
+                forum_admin_svg_icon($icon) .
+                "</button>";
         }
 
         return <<<HTML
@@ -347,14 +355,14 @@ if (!function_exists("forum_cat_icon_picker")) {
     <span class="input-group-addon forum-icon-preview" style="min-width:2.4em;text-align:center;">{$preview}</span>
     <input type="text" name="cat_icon" id="{$field_id}" class="form-control forum-icon-input" maxlength="255" dir="auto" value="{$safe_value}" placeholder="fa-folder veya img:uploads/forum/...">
     <span class="input-group-btn">
-      <button type="button" class="btn btn-default forum-icon-auto-btn" title="{$auto_label}"><i class="fa fa-magic"></i></button>
-      <button type="button" class="btn btn-default forum-icon-toggle-btn" data-target="#{$grid_id}" title="{$pick_label}"><i class="fa fa-th"></i></button>
+      <button type="button" class="btn btn-default forum-icon-auto-btn" title="{$auto_label}">{$ico_auto}</button>
+      <button type="button" class="btn btn-default forum-icon-toggle-btn" data-target="#{$grid_id}" title="{$pick_label}">{$ico_pick}</button>
     </span>
   </div>
   <div class="forum-icon-actions" style="margin-top:6px;max-width:38.19em;">
     <input type="file" id="{$file_id}" class="forum-icon-file-input" accept="image/jpeg,image/png,image/gif,image/webp,image/avif,image/svg+xml" style="display:none;">
-    <button type="button" class="btn btn-default btn-sm forum-icon-upload-btn"><i class="fa fa-upload position-left"></i>{$upload_label}</button>
-    <button type="button" class="btn btn-default btn-sm forum-icon-fa-mode-btn"><i class="fa fa-font position-left"></i>{$fa_label}</button>
+    <button type="button" class="btn btn-default btn-sm forum-icon-upload-btn">{$ico_upload}{$upload_label}</button>
+    <button type="button" class="btn btn-default btn-sm forum-icon-fa-mode-btn">{$ico_fa}{$fa_label}</button>
   </div>
   <span class="help-block text-muted text-size-small">{$hint}</span>
   <div id="{$grid_id}" class="forum-icon-grid-wrap" style="display:none;max-width:38.19em;">
@@ -402,17 +410,16 @@ if (!function_exists("forum_cat_icon_assets")) {
             $rules[] = ["pattern" => $pattern, "icon" => $icon];
         }
         $rules_json = json_encode($rules, JSON_UNESCAPED_UNICODE);
+        $fa_map = [];
+        foreach (forum_cat_icon_list() as $ficon) {
+            $fa_map[$ficon] = forum_admin_icon_slug($ficon);
+        }
+        $fa_map_json = json_encode($fa_map, JSON_UNESCAPED_UNICODE);
 
         return <<<HTML
-<style>
-.forum-icon-grid{display:flex;flex-wrap:wrap;gap:4px;padding:10px;margin-top:8px;border:1px solid #ddd;background:#fafafa;max-height:220px;overflow-y:auto}
-.forum-icon-item{width:36px;height:36px;border:1px solid #ddd;background:#fff;border-radius:3px;cursor:pointer;padding:0;line-height:34px;text-align:center;color:#333}
-.forum-icon-item:hover,.forum-icon-item.active{background:#e0f2f1;border-color:#00897b;color:#00695c}
-.forum-icon-item i{pointer-events:none;font-size:16px}
-.forum-icon-actions .btn{margin-right:4px}
-</style>
 <script>
 (function($){
+  var forumFaMap = {$fa_map_json};
   function forumIsImageIcon(val) {
     val = (val || '').trim();
     if (!val) return false;
@@ -454,7 +461,8 @@ if (!function_exists("forum_cat_icon_assets")) {
     }
     var icon = val.replace(/^fa\\s+/, 'fa-');
     if (icon.indexOf('fa-') !== 0) icon = 'fa-' + icon;
-    return '<i class="fa ' + icon + '"></i>';
+    var slug = forumFaMap[icon] || 'list';
+    return '<svg class="ic" aria-hidden="true"><use href="#wb-i-' + slug + '"/></svg>';
   }
   function forumSetIcon(\$picker, icon) {
     icon = (icon || '').trim();

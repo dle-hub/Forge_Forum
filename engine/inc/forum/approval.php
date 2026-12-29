@@ -127,13 +127,13 @@ function appAction(action, id, type) {
   <ul class="nav nav-tabs nav-tabs-solid">
     <li class="<?php echo $tab == "topics" ? "active" : ""; ?>">
       <a href="?mod=forum&action=approval&tab=topics">
-        <i class="fa fa-file-text-o position-left"></i> <?php echo $lang['forum_app_wait_topics']; ?>
+        <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-doc"/></svg> <?php echo $lang['forum_app_wait_topics']; ?>
         <span class="label label-danger position-right"><?php echo $totalTopics; ?></span>
       </a>
     </li>
     <li class="<?php echo $tab == "posts" ? "active" : ""; ?>">
       <a href="?mod=forum&action=approval&tab=posts">
-        <i class="fa fa-comment-o position-left"></i> <?php echo $lang['forum_app_wait_posts']; ?>
+        <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-comment"/></svg> <?php echo $lang['forum_app_wait_posts']; ?>
         <span class="label label-danger position-right"><?php echo $totalPosts; ?></span>
       </a>
     </li>
@@ -191,17 +191,17 @@ function appAction(action, id, type) {
                   "id"
               ]; ?>,'<?php echo $tab == "topics"
     ? "topic"
-    : "post"; ?>')"><i class="fa fa-check"></i> <?php echo $lang['forum_app_btn_approve']; ?></button>
+    : "post"; ?>')"><svg class="ic" aria-hidden="true"><use href="#wb-i-check"/></svg> <?php echo $lang['forum_app_btn_approve']; ?></button>
               <button class="btn btn-danger" onclick="appAction('reject',<?php echo $it[
                   "id"
               ]; ?>,'<?php echo $tab == "topics"
     ? "topic"
-    : "post"; ?>')"><i class="fa fa-trash"></i> <?php echo $lang['forum_app_btn_del']; ?></button>
+    : "post"; ?>')"><svg class="ic" aria-hidden="true"><use href="#wb-i-trash"/></svg> <?php echo $lang['forum_app_btn_del']; ?></button>
               <button class="btn bg-warning" onclick="appAction('ipban',<?php echo $it[
                   "id"
               ]; ?>,'<?php echo $tab == "topics"
     ? "topic"
-    : "post"; ?>')"><i class="fa fa-ban"></i> <?php echo $lang['forum_app_btn_ban']; ?></button>
+    : "post"; ?>')"><svg class="ic" aria-hidden="true"><use href="#wb-i-ban"/></svg> <?php echo $lang['forum_app_btn_ban']; ?></button>
             </div>
           </td>
         </tr>

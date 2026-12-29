@@ -304,24 +304,30 @@ if ($subaction == "edit" && $id > 0) {
     }
     ?>
     <script>
+        function forum_slugify(text) {
+            var map = {"ç":"c","Ç":"c","ğ":"g","Ğ":"g","ı":"i","İ":"i","ö":"o","Ö":"o","ş":"s","Ş":"s","ü":"u","Ü":"u","â":"a","Â":"a","î":"i","Î":"i","û":"u","Û":"u"};
+            text = String(text || "");
+            text = text.replace(/[çÇğĞıİöÖşŞüÜâÂîÎûÛ]/g, function(ch) { return map[ch] || ch; });
+            text = text.toLowerCase();
+            text = text.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+            return text;
+        }
         function gen_alt_name() {
             var title = $('#title').val();
             if (title) {
-                $.post('engine/ajax/controller.php?mod=translit', { title: title }, function(data){
-                    $('#alt_name').val(data);
-                });
+                $('#alt_name').val(forum_slugify(title));
             }
         }
     </script>
     <div class="panel panel-default">
         <div class="panel-heading">
-            <ul class="nav nav-tabs nav-tabs-solid">
-                <li class="active"><a href="#tabhome" data-toggle="tab"><i class="fa fa-home position-left"></i> <?php echo $lang['forum_topic_tab_general']; ?></a></li>
-                <li><a href="#tabvote" data-toggle="tab"><i class="fa fa-bar-chart position-left"></i> <?php echo $lang['forum_topic_tab_poll']; ?></a></li>
-                <li><a href="#tabaccess" data-toggle="tab"><i class="fa fa-lock position-left"></i> <?php echo $lang['forum_topic_tab_access']; ?></a></li>
+            <ul class="nav nav-tabs nav-tabs-solid" role="tablist">
+                <li class="active"><a href="#tabhome" data-dle="tab" role="tab" aria-controls="tabhome" aria-selected="true" tabindex="0"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-home"/></svg> <?php echo $lang['forum_topic_tab_general']; ?></a></li>
+                <li><a href="#tabvote" data-dle="tab" role="tab" aria-controls="tabvote" aria-selected="false" tabindex="-1"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-chart"/></svg> <?php echo $lang['forum_topic_tab_poll']; ?></a></li>
+                <li><a href="#tabaccess" data-dle="tab" role="tab" aria-controls="tabaccess" aria-selected="false" tabindex="-1"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-unlock"/></svg> <?php echo $lang['forum_topic_tab_access']; ?></a></li>
             </ul>
             <div class="heading-elements not-collapsible">
-                <a href="?mod=forum&action=topics" class="btn bg-grey-400 btn-xs"><i class="fa fa-arrow-left position-left"></i> <?php echo $lang['forum_topic_btn_back']; ?></a>
+                <a href="?mod=forum&action=topics" class="btn bg-grey-400 btn-xs"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-arrow"/></svg> <?php echo $lang['forum_topic_btn_back']; ?></a>
             </div>
         </div>
         
@@ -329,7 +335,7 @@ if ($subaction == "edit" && $id > 0) {
             <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
 
             <div class="panel-tab-content tab-content">
-                <div class="tab-pane active" id="tabhome">
+                <div class="tab-pane active" id="tabhome" role="tabpanel">
                     <div class="panel-body">
 
                 <div class="form-group">
@@ -345,7 +351,7 @@ if ($subaction == "edit" && $id > 0) {
                         <div class="input-group">
                             <input type="text" name="alt_name" id="alt_name" class="form-control" value="<?php echo htmlspecialchars($topic["alt_name"], ENT_QUOTES, "UTF-8"); ?>">
                             <span class="input-group-btn">
-                                <button type="button" class="btn bg-grey-400" onclick="gen_alt_name(); return false;"><i class="fa fa-refresh"></i> <?php echo $lang['forum_topic_btn_generate']; ?></button>
+                                <button type="button" class="btn bg-grey-400" onclick="gen_alt_name(); return false;"><svg class="ic" aria-hidden="true"><use href="#wb-i-refresh"/></svg> <?php echo $lang['forum_topic_btn_generate']; ?></button>
                             </span>
                         </div>
                     </div>
@@ -464,7 +470,7 @@ if ($subaction == "edit" && $id > 0) {
                     </div>
                 </div>
 
-                <div class="tab-pane" id="tabvote">
+                <div class="tab-pane" id="tabvote" role="tabpanel" hidden>
                     <div class="panel-body">
                         <div class="form-group">
                             <label class="control-label col-sm-2"><?php echo $lang['forum_topic_poll_q']; ?></label>
@@ -512,7 +518,7 @@ if ($subaction == "edit" && $id > 0) {
                     </div>
                 </div>
 
-                <div class="tab-pane" id="tabaccess">
+                <div class="tab-pane" id="tabaccess" role="tabpanel" hidden>
                     <div class="panel-body">
                         <div class="alert alert-info alert-styled-left alert-arrow-left alert-bordered mb-20">
                             <button type="button" class="close" data-dismiss="alert"><span>×</span><span class="sr-only">Kapat</span></button>
@@ -552,8 +558,8 @@ if ($subaction == "edit" && $id > 0) {
 
             <div class="panel-footer">
                 <div class="col-sm-offset-2 col-sm-10">
-                    <button type="submit" name="save_topic" class="btn bg-teal btn-raised btn-sm"><i class="fa fa-check position-left"></i> <?php echo $lang['forum_btn_save']; ?></button>
-                    <a href="?mod=forum&action=topics" class="btn bg-grey-400 btn-raised btn-sm" style="margin-left: 10px;"><i class="fa fa-times position-left"></i> <?php echo $lang['forum_btn_cancel']; ?></a>
+                    <button type="submit" name="save_topic" class="btn bg-teal btn-raised btn-sm"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-check"/></svg> <?php echo $lang['forum_btn_save']; ?></button>
+                    <a href="?mod=forum&action=topics" class="btn bg-grey-400 btn-raised btn-sm" style="margin-left: 10px;"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-x"/></svg> <?php echo $lang['forum_btn_cancel']; ?></a>
                 </div>
             </div>
         </form>
@@ -661,7 +667,7 @@ while ($row = $db->get_row()) {
         $badges .= '<span class="badge badge-danger position-left" style="background:#dc2626;">' . $lang['forum_topic_badge_pin'] . '</span> ';
     }
     if ($row["is_locked"]) {
-        $badges .= '<i class="fa fa-lock text-muted position-left" title="' . $lang['forum_topic_badge_lock'] . '"></i> ';
+        $badges .= '<svg class="ic text-muted position-left" aria-hidden="true" title="' . $lang['forum_topic_badge_lock'] . '"><use href="#wb-i-unlock"/></svg> ';
     }
     if ($row["is_deleted"]) {
         $badges .= '<span class="badge badge-warning position-left" style="background:#d97706;">' . $lang['forum_topic_badge_trash'] . '</span> ';
@@ -669,9 +675,9 @@ while ($row = $db->get_row()) {
 
     // Onay durumu
     if ($row["is_approved"]) {
-        $approve_icon = '<span class="text-success"><i class="fa fa-check-circle" style="font-size: 15px;"></i></span>';
+        $approve_icon = '<span class="text-success"><svg class="ic" style="font-size:15px;" aria-hidden="true"><use href="#wb-i-check"/></svg></span>';
     } else {
-        $approve_icon = '<span class="text-danger"><i class="fa fa-exclamation-circle" style="font-size: 15px;"></i></span>';
+        $approve_icon = '<span class="text-danger"><svg class="ic" style="font-size:15px;" aria-hidden="true"><use href="#wb-i-warn"/></svg></span>';
     }
 
     $entries .= '<tr>';
@@ -739,19 +745,13 @@ $all_topics_count = intval($total_row["count"]);
     });
 </script>
 
-<div class="modal fade" id="advancedsearch" tabindex="-1" role="dialog" aria-labelledby="advancedsearchLabel">
-    <div class="modal-dialog modal-lg" role="document">
-        <div class="modal-content">
-            <form action="?mod=forum&action=topics" method="GET" name="optionsbar" id="optionsbar">
-                <input type="hidden" name="mod" value="forum">
-                <input type="hidden" name="action" value="topics">
-                <input type="hidden" name="start_from" id="start_from" value="<?php echo $start_from; ?>">
-                
-                <div class="modal-header ui-dialog-titlebar">
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-                    <span class="ui-dialog-title"><?php echo $lang['forum_topic_search_title']; ?></span>
-                </div>
-                <div class="modal-body">
+<div id="advancedsearch" class="forum-modal" style="display:none">
+    <form action="?mod=forum&action=topics" method="GET" name="optionsbar" id="optionsbar">
+        <input type="hidden" name="mod" value="forum">
+        <input type="hidden" name="action" value="topics">
+        <input type="hidden" name="start_from" id="start_from" value="<?php echo $start_from; ?>">
+
+        <div class="forum-modal__body">
                     <div class="form-group">
                         <div class="row">
                             <div class="col-sm-6">
@@ -819,14 +819,12 @@ $all_topics_count = intval($total_row["count"]);
                             </div>
                         </div>
                     </div>
-                </div>
-                <div class="modal-footer">
-                    <button onclick="search_submit(0); return(false);" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-search position-left"></i> <?php echo $lang['forum_topic_btn_search']; ?></button>
-                    <button onclick="document.location='?mod=forum&action=topics'; return(false);" class="btn bg-danger btn-sm btn-raised"><i class="fa fa-eraser position-left"></i> <?php echo $lang['forum_topic_btn_reset']; ?></button>
-                </div>
-            </form>
         </div>
-    </div>
+        <div class="forum-modal__actions">
+            <button onclick="search_submit(0); return(false);" class="btn bg-teal btn-sm btn-raised position-left"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-search"/></svg> <?php echo $lang['forum_topic_btn_search']; ?></button>
+            <button onclick="document.location='?mod=forum&action=topics'; return(false);" class="btn bg-danger btn-sm btn-raised"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-brush"/></svg> <?php echo $lang['forum_topic_btn_reset']; ?></button>
+        </div>
+    </form>
 </div>
 
 <?php if ($entries_showed == 0): ?>
@@ -835,14 +833,14 @@ $all_topics_count = intval($total_row["count"]);
             <?php echo $lang['forum_topic_list']; ?>
             <div class="heading-elements not-collapsible">
                 <ul class="icons-list">
-                    <li><a data-toggle="modal" data-target="#advancedsearch" href="#"><i class="fa fa-search position-left"></i><span><?php echo $lang['forum_topic_adv_search']; ?></span></a></li>
+                    <li><a onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("advancedsearch", $lang['forum_topic_search_title'], 860), ENT_QUOTES, "UTF-8"); ?>" href="#"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-search"/></svg><span><?php echo $lang['forum_topic_adv_search']; ?></span></a></li>
                 </ul>
             </div>
         </div>
         <div class="panel-body">
             <div style="display: table; min-height: 150px; width: 100%;">
                 <div class="text-center" style="display: table-cell; vertical-align: middle; color: #94a3b8; font-style: italic;">
-                    <i class="fa fa-info-circle fa-2x mb-10" style="display: block;"></i> <?php echo $lang['forum_topic_not_found_list']; ?>
+                    <svg class="ic forum-ic-2x mb-10" aria-hidden="true" style="display: block;"><use href="#wb-i-info"/></svg> <?php echo $lang['forum_topic_not_found_list']; ?>
                 </div>
             </div>
         </div>
@@ -855,7 +853,7 @@ $all_topics_count = intval($total_row["count"]);
                 <?php echo $lang['forum_topic_list']; ?> (<?php echo $lang['forum_topic_showing']; ?> <?php echo $entries_showed; ?> — <?php echo $lang['forum_topic_total_found']; ?> <?php echo $all_topics_count; ?>)
                 <div class="heading-elements not-collapsible">
                     <ul class="icons-list">
-                        <li><a data-toggle="modal" data-target="#advancedsearch" href="#"><i class="fa fa-search position-left"></i><span><?php echo $lang['forum_topic_adv_search']; ?></span></a></li>
+                        <li><a onclick="<?php echo htmlspecialchars(forum_admin_open_dialog("advancedsearch", $lang['forum_topic_search_title'], 860), ENT_QUOTES, "UTF-8"); ?>" href="#"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-search"/></svg><span><?php echo $lang['forum_topic_adv_search']; ?></span></a></li>
                     </ul>
                 </div>
             </div>
@@ -866,8 +864,8 @@ $all_topics_count = intval($total_row["count"]);
                         <tr>
                             <th class="hidden-xs hidden-sm" style="width: 130px;"><?php echo $lang['forum_topic_col_date']; ?></th>
                             <th><?php echo $lang['forum_topic_title_label']; ?></th>
-                            <th class="hidden-xs text-center" style="width: 80px;"><i class="fa fa-eye tip" title="<?php echo $lang['forum_topic_col_views']; ?>"></i></th>
-                            <th class="hidden-xs text-center" style="width: 80px;"><i class="fa fa-comment-o tip" title="<?php echo $lang['forum_topic_col_replies']; ?>"></i></th>
+                            <th class="hidden-xs text-center" style="width: 80px;"><svg class="ic tip" aria-hidden="true" title="<?php echo $lang['forum_topic_col_views']; ?>"><use href="#wb-i-eye"/></svg></th>
+                            <th class="hidden-xs text-center" style="width: 80px;"><svg class="ic tip" aria-hidden="true" title="<?php echo $lang['forum_topic_col_replies']; ?>"><use href="#wb-i-comment"/></svg></th>
                             <th style="width: 50px; text-align: center;"><?php echo $lang['forum_topic_col_appr']; ?></th>
                             <th class="hidden-xs text-center"><?php echo $lang['forum_stat_cats']; ?></th>
                             <th class="hidden-xs hidden-sm" style="width: 150px;"><?php echo $lang['forum_topic_col_author']; ?></th>
@@ -915,7 +913,7 @@ $all_topics_count = intval($total_row["count"]);
         
         if ($start_from > 0) {
             $previous = $start_from - $per_page;
-            $npp_nav .= '<li><a onclick="javascript:search_submit(' . $previous . '); return(false);" href="#" title="' . $lang['forum_topic_prev'] . '"><i class="fa fa-backward"></i></a></li>';
+            $npp_nav .= '<li><a onclick="javascript:search_submit(' . $previous . '); return(false);" href="#" title="' . $lang['forum_topic_prev'] . '"><svg class="ic forum-ic-flip" aria-hidden="true"><use href="#wb-i-arrow"/></svg></a></li>';
         }
         
         $enpages_count = ceil($all_topics_count / $per_page);
@@ -935,7 +933,7 @@ $all_topics_count = intval($total_row["count"]);
 
         if ($start_from + $per_page < $all_topics_count) {
             $next = $start_from + $per_page;
-            $npp_nav .= '<li><a onclick="javascript:search_submit(' . $next . '); return(false);" href="#" title="' . $lang['forum_topic_next'] . '"><i class="fa fa-forward"></i></a></li>';
+            $npp_nav .= '<li><a onclick="javascript:search_submit(' . $next . '); return(false);" href="#" title="' . $lang['forum_topic_next'] . '"><svg class="ic" aria-hidden="true"><use href="#wb-i-arrow"/></svg></a></li>';
         }
 
         echo '<div class="text-center mt-20 mb-20"><ul class="pagination pagination-sm">' . $npp_nav . '</ul></div>';

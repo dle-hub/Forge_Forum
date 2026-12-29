@@ -64,7 +64,7 @@ function grpDropdown($groups,$sel=0){
 <div class="panel panel-default">
   <div class="panel-heading">
     <?php echo $promo_id>0 ? $lang['forum_promo_edit'] : $lang['forum_promo_new']; ?>
-    <?php if($promo_id>0): ?><div class="heading-elements"><ul class="icons-list"><li><a href="?mod=forum&action=promotions"><i class="fa fa-times"></i></a></li></ul></div><?php endif; ?>
+    <?php if($promo_id>0): ?><div class="heading-elements"><ul class="icons-list"><li><a href="?mod=forum&action=promotions"><svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg></a></li></ul></div><?php endif; ?>
   </div>
   <div class="panel-body">
     <form method="post" action="?mod=forum&action=promotions<?php echo $promo_id>0?'&promo_id='.$promo_id:''; ?>" class="form-horizontal">
@@ -87,7 +87,7 @@ function grpDropdown($groups,$sel=0){
       </div>
   </div>
   <div class="panel-footer">
-    <button type="submit" name="save_promo" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $promo_id > 0 ? $lang['forum_btn_update'] : $lang['forum_btn_save']; ?></button>
+    <button type="submit" name="save_promo" class="btn bg-teal btn-sm btn-raised position-left"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $promo_id > 0 ? $lang['forum_btn_update'] : $lang['forum_btn_save']; ?></button>
     <?php if($promo_id>0): ?><a href="?mod=forum&action=promotions" class="btn bg-grey-400 btn-sm btn-raised"><?php echo $lang['forum_btn_cancel']; ?></a><?php endif; ?>
   </div>
   </form>

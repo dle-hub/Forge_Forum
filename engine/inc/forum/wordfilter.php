@@ -117,18 +117,18 @@ while ( $row = $db->get_row() ) {
 <!-- FORM -->
 <div class="mb-20">
     <button type="button" class="btn bg-teal btn-sm btn-raised" data-toggle="collapse" data-target="#word-form-panel">
-        <b><i class="fa fa-plus"></i></b>
+        <b><svg class="ic" aria-hidden="true"><use href="#wb-i-plus"/></svg></b>
         <?php echo $word_id > 0 ? $lang['forum_filter_btn_edit'] : $lang['forum_filter_btn_add']; ?>
     </button>
     <?php if ( $word_id > 0 ): ?>
-    <a href="?mod=forum&action=wordfilter" class="btn btn-default btn-xs"><i class="fa fa-times"></i> <?php echo $lang['forum_btn_cancel']; ?></a>
+    <a href="?mod=forum&action=wordfilter" class="btn btn-default btn-xs"><svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg> <?php echo $lang['forum_btn_cancel']; ?></a>
     <?php endif; ?>
 </div>
 
 <div id="word-form-panel" class="collapse<?php echo ( $word_id > 0 || isset($_POST['save_word']) ) ? ' in' : ''; ?>">
     <div class="panel panel-default">
         <div class="panel-heading">
-            <i class="fa fa-<?php echo $word_id > 0 ? 'edit' : 'plus'; ?> position-left"></i>
+            <?php echo forum_admin_svg_icon($word_id > 0 ? 'edit' : 'plus', 'position-left'); ?>
             <?php echo $word_id > 0 ? $lang['forum_filter_edit'] : $lang['forum_filter_btn_add']; ?>
         </div>
         <div class="panel-body">
@@ -155,7 +155,7 @@ while ( $row = $db->get_row() ) {
                     <tr>
                         <td class="submit" colspan="2">
                             <button type="submit" name="save_word" class="btn bg-teal btn-sm btn-raised">
-                                <i class="fa fa-check"></i> <?php echo $word_id > 0 ? $lang['forum_btn_update'] : $lang['forum_btn_save']; ?>
+                                <svg class="ic" aria-hidden="true"><use href="#wb-i-check"/></svg> <?php echo $word_id > 0 ? $lang['forum_btn_update'] : $lang['forum_btn_save']; ?>
                             </button>
                         </td>
                     </tr>
@@ -170,7 +170,7 @@ while ( $row = $db->get_row() ) {
     <div class="col-lg-8">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <i class="fa fa-filter position-left"></i> <?php echo $lang['forum_filter_list']; ?>
+                <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-filter"/></svg> <?php echo $lang['forum_filter_list']; ?>
                 <span class="label label-primary position-right"><?php echo count( $all_words ); ?> <?php echo $lang['forum_promo_count']; ?></span>
             </div>
 
@@ -194,10 +194,10 @@ while ( $row = $db->get_row() ) {
                             <td>
                                 <div class="btn-group btn-group-xs">
                                     <a href="?mod=forum&action=wordfilter&word_id=<?php echo $w['id']; ?>#word-form-panel"
-                                       class="btn btn-primary" title="<?php echo $lang['forum_btn_edit']; ?>"><i class="fa fa-pencil"></i></a>
+                                       class="btn btn-primary" title="<?php echo $lang['forum_btn_edit']; ?>"><svg class="ic" aria-hidden="true"><use href="#wb-i-edit"/></svg></a>
                                     <a href="?mod=forum&action=wordfilter&word_id=<?php echo $w['id']; ?>&subaction=delete&user_hash=<?php echo $dle_login_hash; ?>"
                                        class="btn btn-danger" title="<?php echo $lang['forum_btn_delete']; ?>"
-                                       onclick="return confirm('<?php echo $lang['forum_promo_del_conf']; ?>');"><i class="fa fa-trash"></i></a>
+                                       onclick="return confirm('<?php echo $lang['forum_promo_del_conf']; ?>');"><svg class="ic" aria-hidden="true"><use href="#wb-i-trash"/></svg></a>
                                 </div>
                             </td>
                         </tr>
@@ -208,7 +208,7 @@ while ( $row = $db->get_row() ) {
             <?php else: ?>
             <div class="panel-body">
                 <div class="alert alert-info no-margin">
-                    <i class="fa fa-info-circle"></i> <?php echo $lang['forum_filter_empty']; ?>
+                    <svg class="ic" aria-hidden="true"><use href="#wb-i-info"/></svg> <?php echo $lang['forum_filter_empty']; ?>
                 </div>
             </div>
             <?php endif; ?>
@@ -219,7 +219,7 @@ while ( $row = $db->get_row() ) {
     <div class="col-lg-4">
         <div class="panel panel-default">
             <div class="panel-heading">
-                <i class="fa fa-upload position-left"></i> <?php echo $lang['forum_filter_bulk']; ?>
+                <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-upload"/></svg> <?php echo $lang['forum_filter_bulk']; ?>
             </div>
             <div class="panel-body">
                 <form method="post" action="?mod=forum&action=wordfilter">
@@ -231,7 +231,7 @@ while ( $row = $db->get_row() ) {
                               placeholder="<?php echo $lang['forum_filter_bulk_ph']; ?>"></textarea>
                     <div class="mt-10">
                         <button type="submit" name="bulk_import" class="btn btn-primary btn-sm">
-                            <i class="fa fa-upload"></i> <?php echo $lang['forum_filter_btn_bulk']; ?>
+                            <svg class="ic" aria-hidden="true"><use href="#wb-i-upload"/></svg> <?php echo $lang['forum_filter_btn_bulk']; ?>
                         </button>
                     </div>
                 </form>

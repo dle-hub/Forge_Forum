@@ -90,7 +90,7 @@ $(function(){
   </div>
   <div class="panel-body">
     <div class="alert alert-warning">
-      <i class="fa fa-exclamation-triangle position-left"></i>
+      <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-warn"/></svg>
       <strong><?php echo $lang['forum_tools_warn_title']; ?></strong> <?php echo $lang['forum_tools_warn_desc']; ?>
     </div>
   </div>
@@ -134,7 +134,7 @@ $(function(){
       <div class="panel-body">
         <div class="media">
           <div class="media-left">
-            <i class="fa <?php echo $t["icon"]; ?> fa-3x text-muted"></i>
+            <?php echo forum_admin_svg_icon($t["icon"], 'forum-ic-3x text-muted'); ?>
           </div>
           <div class="media-body">
             <h5 class="media-heading text-semibold"><?php echo $t[
@@ -153,7 +153,7 @@ $(function(){
           ]; ?> btn-sm btn-raised tool-btn" onclick="forumToolStart('<?php echo $t[
      "id"
  ]; ?>','<?php echo $t["title"]; ?>')">
-            <i class="fa fa-play position-left"></i><?php echo $lang['forum_tools_btn_start']; ?>
+            <svg class="ic position-left" aria-hidden="true"><use href="#wb-i-arrow"/></svg><?php echo $lang['forum_tools_btn_start']; ?>
           </button>
         </div>
       </div>
@@ -170,25 +170,25 @@ $(function(){
       <thead><tr><th><?php echo $lang['forum_tools_th_tool']; ?></th><th><?php echo $lang['forum_tools_th_desc']; ?></th><th><?php echo $lang['forum_tools_th_time']; ?></th><th><?php echo $lang['forum_tools_th_load']; ?></th></tr></thead>
       <tbody>
         <tr>
-          <td><i class="fa fa-users text-teal"></i> <?php echo $lang['forum_tools_h1_t']; ?></td>
+          <td><svg class="ic text-teal" aria-hidden="true"><use href="#wb-i-users"/></svg> <?php echo $lang['forum_tools_h1_t']; ?></td>
           <td><?php echo $lang['forum_tools_h1_d']; ?></td>
           <td><?php echo $lang['forum_tools_h1_time']; ?></td>
           <td><span class="label label-success"><?php echo $lang['forum_tools_load_low']; ?></span></td>
         </tr>
         <tr>
-          <td><i class="fa fa-folder-open text-primary"></i> <?php echo $lang['forum_tools_h2_t']; ?></td>
+          <td><svg class="ic text-primary" aria-hidden="true"><use href="#wb-i-folder"/></svg> <?php echo $lang['forum_tools_h2_t']; ?></td>
           <td><?php echo $lang['forum_tools_h2_d']; ?></td>
           <td><?php echo $lang['forum_tools_h2_time']; ?></td>
           <td><span class="label label-success"><?php echo $lang['forum_tools_load_low']; ?></span></td>
         </tr>
         <tr>
-          <td><i class="fa fa-comments text-warning"></i> <?php echo $lang['forum_tools_h3_t']; ?></td>
+          <td><svg class="ic text-warning" aria-hidden="true"><use href="#wb-i-comment"/></svg> <?php echo $lang['forum_tools_h3_t']; ?></td>
           <td><?php echo $lang['forum_tools_h3_d']; ?></td>
           <td><?php echo $lang['forum_tools_h3_time']; ?></td>
           <td><span class="label label-warning"><?php echo $lang['forum_tools_load_mid']; ?></span></td>
         </tr>
         <tr>
-          <td><i class="fa fa-bolt text-danger"></i> <?php echo $lang['forum_tools_h4_t']; ?></td>
+          <td><svg class="ic text-danger" aria-hidden="true"><use href="#wb-i-refresh"/></svg> <?php echo $lang['forum_tools_h4_t']; ?></td>
           <td><?php echo $lang['forum_tools_h4_d']; ?></td>
           <td><?php echo $lang['forum_tools_h4_time']; ?></td>
           <td><span class="label label-success"><?php echo $lang['forum_tools_load_low']; ?></span></td>

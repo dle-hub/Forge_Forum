@@ -141,7 +141,7 @@ while ($row = $db->get_row()) {
       </div>
   </div>
   <div class="panel-footer">
-    <button type="submit" name="save_perms" class="btn bg-teal btn-sm btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_perm_save']; ?></button>
+    <button type="submit" name="save_perms" class="btn bg-teal btn-sm btn-raised position-left"><svg class="ic position-left" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_perm_save']; ?></button>
   </div>
   </form>
   <?php else: ?>

@@ -60,7 +60,7 @@
         <!-- Right Content Area -->
         <div class="forum-post-content-area">
             <!-- Message text -->
-            <div class="forum-post-body forum-post-content">
+            <div class="forum-post-body forum-post-content fr-view">
                 {p_text}
             </div>
             

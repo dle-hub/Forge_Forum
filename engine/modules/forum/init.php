@@ -425,13 +425,20 @@ if (is_file(ROOT_DIR . "/" . $forum_asset_base . "forum.js") && stripos($forum_m
 }
 
 // Font Awesome 4.7 — eklenti şablonları fa-* sınıflarını kullanır.
-// Bazı temalar (ör. Air) Font Awesome yüklemediği için forum sayfalarında garanti altına alınır.
+// Önce sitenin standart yolu; yoksa eklentinin kendi kopyası (DLE 22'de
+// public/fonts/fontawesome paketle gelmediği için) devreye alınır.
+$forum_fa_css = "";
+if (is_file(ROOT_DIR . "/public/fonts/fontawesome/styles.min.css")) {
+    $forum_fa_css = "public/fonts/fontawesome/styles.min.css";
+} elseif (is_file(ROOT_DIR . "/public/editor/froala/fonts/font-awesome.css")) {
+    $forum_fa_css = "public/editor/froala/fonts/font-awesome.css";
+}
 if (
-    is_file(ROOT_DIR . "/public/fonts/fontawesome/styles.min.css") &&
-    stripos($forum_main_src, "fontawesome") === false &&
-    stripos($forum_theme_main_src, "fontawesome") === false
+    $forum_fa_css !== "" &&
+    stripos($forum_main_src, $forum_fa_css) === false &&
+    stripos($forum_theme_main_src, $forum_fa_css) === false
 ) {
-    $tpl->css_array[] = "public/fonts/fontawesome/styles.min.css";
+    $tpl->css_array[] = $forum_fa_css;
 }
 
 $action_file = ENGINE_DIR . "/modules/forum/actions/" . $f_action . ".php";

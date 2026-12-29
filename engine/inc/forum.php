@@ -26,9 +26,20 @@ if ($member_id["user_group"] > 2) {
     return;
 }
 
+// Forge Forum yönetim bölümü klasik (tam sayfa) bir eklenti bölümüdür.
+// DLE 22 workspace kabuğu bu bölümü keşfedene kadar iç bağlantıları sekme
+// rotası olarak kaydetmeye çalışıp doğrulama hatası veriyor; oturumda
+// klasik olarak işaretleyerek ilk yüklemeden itibaren engelliyoruz.
+if (isset($_SESSION) && is_array($_SESSION)) {
+    $_SESSION['admin_modules']['forum'] = false;
+}
+$GLOBALS['admin_modules']['forum'] = false;
+
 $action = isset($_REQUEST["action"]) ? totranslit($_REQUEST["action"]) : "main";
 $sub_dir = ENGINE_DIR . "/inc/forum/";
 $self_url = "?mod=forum";
+
+include_once DLEPlugins::Check($sub_dir . "admin_ui_helper.php");
 
 // -------------------------------------------------
 // ÖNCE ALT MODÜLÜ ÇALIŞTIR (POST → msg → die)
@@ -44,135 +55,140 @@ if (file_exists($module_file)) {
 $module_output = ob_get_clean();
 
 // -------------------------------------------------
+// DLE 22 VARLIKLARI
+// -------------------------------------------------
+$css_array[] = "public/adminpanel/stylesheets/forum-admin.css";
+
+$forum_nav = [
+    [
+        "action" => "main",
+        "href" => $self_url,
+        "icon" => "home",
+        "label" => $lang["forum_menu_main"],
+    ],
+    [
+        "action" => "topics",
+        "href" => $self_url . "&action=topics",
+        "icon" => "list",
+        "label" => $lang["forum_menu_topics"],
+    ],
+    [
+        "action" => "permissions",
+        "href" => $self_url . "&action=permissions",
+        "icon" => "shield",
+        "label" => $lang["forum_menu_permissions"],
+    ],
+    [
+        "action" => "polls",
+        "href" => $self_url . "&action=polls",
+        "icon" => "poll",
+        "label" => $lang["forum_menu_polls"],
+    ],
+    [
+        "action" => "tags",
+        "href" => $self_url . "&action=tags",
+        "icon" => "tag",
+        "label" => $lang["forum_menu_tags"],
+    ],
+    [
+        "action" => "promotions",
+        "href" => $self_url . "&action=promotions",
+        "icon" => "up",
+        "label" => $lang["forum_menu_promotions"],
+    ],
+    [
+        "action" => "tools",
+        "href" => $self_url . "&action=tools",
+        "icon" => "wrench",
+        "label" => $lang["forum_menu_tools"],
+    ],
+    [
+        "action" => "trash",
+        "href" => $self_url . "&action=trash",
+        "icon" => "trash",
+        "label" => $lang["forum_menu_trash"],
+    ],
+    [
+        "action" => "reports",
+        "href" => $self_url . "&action=reports",
+        "icon" => "warn",
+        "label" => $lang["forum_menu_reports"],
+    ],
+    [
+        "action" => "approval",
+        "href" => $self_url . "&action=approval",
+        "icon" => "check",
+        "label" => $lang["forum_menu_approval"],
+    ],
+    [
+        "action" => "ranks",
+        "href" => $self_url . "&action=ranks",
+        "icon" => "chart",
+        "label" => $lang["forum_menu_ranks"],
+    ],
+    [
+        "action" => "wordfilter",
+        "href" => $self_url . "&action=wordfilter",
+        "icon" => "filter",
+        "label" => $lang["forum_menu_wordfilter"],
+    ],
+    [
+        "action" => "settings",
+        "href" => $self_url . "&action=settings",
+        "icon" => "gear",
+        "label" => $lang["forum_menu_settings"],
+    ],
+];
+
+$config_active = in_array($action, ["categories", "prefixes"], true);
+
+// -------------------------------------------------
 // SAYFA İSKELETİ
 // -------------------------------------------------
-echoheader(
-    "<i class=\"fa fa-comments position-left\"></i><span class=\"text-semibold\">{$lang['forum_admin_title']}</span>",
-    $lang['forum_admin_subtitle'],
-);
+echoheader($lang["forum_admin_title"], $lang["forum_admin_subtitle"]);
 ?>
-<style>
-/* Forge Forum — DLE 21 yönetim paletinde bulunmayan (Limitless dönemi) renk sınıfları */
-.bg-warning { background-color: #ffb300 !important; border-color: #ffb300 !important; color: #fff !important; }
-.bg-warning-600 { background-color: #ffa000 !important; border-color: #ffa000 !important; color: #fff !important; }
-.bg-success { background-color: #43a047 !important; border-color: #43a047 !important; color: #fff !important; }
-.bg-success-600 { background-color: #388e3c !important; border-color: #388e3c !important; color: #fff !important; }
-.bg-blue-600 { background-color: #1e88e5 !important; border-color: #1e88e5 !important; color: #fff !important; }
-.bg-indigo-600 { background-color: #3949ab !important; border-color: #3949ab !important; color: #fff !important; }
-.bg-danger { background-color: #f44336 !important; }
-.bg-primary { background-color: #2196f3 !important; }
-.text-white { color: #fff !important; }
-/* Rozet (label) sınıfları — DLE 21'de eksik/tanımsız olanlar */
-.label-default { background-color: #78909c !important; border-color: #78909c !important; color: #fff !important; }
-.label-primary { background-color: #2196f3 !important; border-color: #2196f3 !important; color: #fff !important; }
-.label-success { background-color: #43a047 !important; border-color: #43a047 !important; color: #fff !important; }
-.label-info { background-color: #00bcd4 !important; border-color: #00bcd4 !important; color: #fff !important; }
-.label-warning { background-color: #ffb300 !important; border-color: #ffb300 !important; color: #333 !important; }
-.label-danger { background-color: #f44336 !important; border-color: #f44336 !important; color: #fff !important; }
-/* Koyu tema: DLE 21 .btn-default metnini beyaz yapar ama zemini açık (#f5f5f5) bırakır.
-   Anahtar (İptal / Üret / Listeye Geri Dön vb.) okunmaz. Zemin DLE koyu paletine çevrilir. */
-.dle_theme_dark .btn-default,
-.dle_theme_dark .btn-default:active,
-.dle_theme_dark .btn-default.active,
-.dle_theme_dark .open > .dropdown-toggle.btn-default {
-    background-color: #495264 !important;
-    border-color: rgba(255, 255, 255, .18) !important;
-    color: #fff !important;
-}
-.dle_theme_dark .btn-default:hover,
-.dle_theme_dark .btn-default:focus,
-.dle_theme_dark .btn-default.focus,
-.dle_theme_dark .open > .dropdown-toggle.btn-default:hover,
-.dle_theme_dark .open > .dropdown-toggle.btn-default:focus {
-    background-color: #55607a !important;
-    border-color: rgba(255, 255, 255, .32) !important;
-}
-.dle_theme_dark .btn-default.disabled,
-.dle_theme_dark .btn-default[disabled],
-.dle_theme_dark fieldset[disabled] .btn-default {
-    background-color: rgba(255, 255, 255, .08) !important;
-    border-color: rgba(255, 255, 255, .12) !important;
-    color: rgba(255, 255, 255, .45) !important;
-}
-/* bootstrap-select (medya yükleme popup'ı) material-underline stili korunur */
-.dle_theme_dark .bootstrap-select .btn-default,
-.dle_theme_dark .bootstrap-select .btn-default:hover,
-.dle_theme_dark .bootstrap-select .btn-default:focus,
-.dle_theme_dark .bootstrap-select .btn-default:active,
-.dle_theme_dark .bootstrap-select .btn-default.active,
-.dle_theme_dark .bootstrap-select.btn-group.open > .btn-default.dropdown-toggle {
-    background-color: transparent !important;
-    border-color: transparent !important;
-    border-bottom-color: rgba(255, 255, 255, .4) !important;
-    border-width: .07em 0 !important;
-    color: #fff !important;
-}
-</style>
-<div class="navbar navbar-default navbar-component navbar-xs mb-20">
-    <ul class="nav navbar-nav visible-xs-block">
-        <li class="full-width text-center">
-            <a data-toggle="collapse" data-target="#forum-nav"><i class="fa fa-bars"></i></a>
-        </li>
-    </ul>
-    <div class="navbar-collapse collapse" id="forum-nav">
-        <ul class="nav navbar-nav">
-            <li<?php echo $action == "main" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>"><i class="fa fa-home position-left"></i> <?php echo $lang['forum_menu_main']; ?></a>
-            </li>
-            <li<?php echo $action == "topics" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=topics"><i class="fa fa-list position-left"></i> <?php echo $lang['forum_menu_topics']; ?></a>
-            </li>
-            <li class="dropdown<?php echo in_array($action, [
-                "categories",
-                "prefixes",
-            ])
-                ? " active"
-                : ""; ?>">
-                <a href="#" class="dropdown-toggle" data-toggle="dropdown">
-                    <i class="fa fa-folder-open position-left"></i> <?php echo $lang['forum_menu_config']; ?> <span class="caret"></span>
-                </a>
-                <ul class="dropdown-menu">
-                    <li><a href="<?php echo $self_url; ?>&action=categories"><i class="fa fa-sitemap"></i> <?php echo $lang['forum_menu_categories']; ?></a></li>
-                    <li><a href="<?php echo $self_url; ?>&action=prefixes"><i class="fa fa-tag"></i> <?php echo $lang['forum_menu_prefixes']; ?></a></li>
-                </ul>
-            </li>
-            <li<?php echo $action == "permissions" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=permissions"><i class="fa fa-lock position-left"></i> <?php echo $lang['forum_menu_permissions']; ?></a>
-            </li>
-            <li<?php echo $action == "polls" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=polls"><i class="fa fa-bar-chart position-left"></i> <?php echo $lang['forum_menu_polls']; ?></a>
-            </li>
-            <li<?php echo $action == "tags" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=tags"><i class="fa fa-tags position-left"></i> <?php echo $lang['forum_menu_tags']; ?></a>
-            </li>
-            <li<?php echo $action == "promotions" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=promotions"><i class="fa fa-arrow-up position-left"></i> <?php echo $lang['forum_menu_promotions']; ?></a>
-            </li>
-            <li<?php echo $action == "tools" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=tools"><i class="fa fa-wrench position-left"></i> <?php echo $lang['forum_menu_tools']; ?></a>
-            </li>
-            <li<?php echo $action == "trash" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=trash"><i class="fa fa-trash-o position-left"></i> <?php echo $lang['forum_menu_trash']; ?></a>
-            </li>
-            <li<?php echo $action == "reports" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=reports"><i class="fa fa-flag position-left"></i> <?php echo $lang['forum_menu_reports']; ?></a>
-            </li>
-            <li<?php echo $action == "approval" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=approval"><i class="fa fa-check-square-o position-left"></i> <?php echo $lang['forum_menu_approval']; ?></a>
-            </li>
-            <li<?php echo $action == "ranks" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=ranks"><i class="fa fa-trophy position-left"></i> <?php echo $lang['forum_menu_ranks']; ?></a>
-            </li>
-            <li<?php echo $action == "wordfilter" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=wordfilter"><i class="fa fa-filter position-left"></i> <?php echo $lang['forum_menu_wordfilter']; ?></a>
-            </li>
-            <li<?php echo $action == "settings" ? ' class="active"' : ""; ?>>
-                <a href="<?php echo $self_url; ?>&action=settings"><i class="fa fa-gears position-left"></i> <?php echo $lang['forum_menu_settings']; ?></a>
-            </li>
-        </ul>
+<div class="forum-admin">
+    <script src="public/js/jquery3.js?v=<?php echo $config["cache_id"]; ?>"></script>
+    <script src="public/adminpanel/javascripts/forum-admin.js?v=<?php echo $config["cache_id"]; ?>"></script>
+
+    <div class="forum-nav-wrap">
+        <nav class="forum-topnav" aria-label="<?php echo htmlspecialchars(
+            $lang["forum_admin_title"],
+            ENT_QUOTES,
+            "UTF-8",
+        ); ?>">
+            <?php foreach ($forum_nav as $item): ?>
+            <a class="<?php echo $action == $item["action"] ? "is-active" : ""; ?>" href="<?php echo $item["href"]; ?>">
+                <svg class="ic" aria-hidden="true"><use href="#wb-i-<?php echo $item["icon"]; ?>"/></svg>
+                <span><?php echo $item["label"]; ?></span>
+            </a>
+            <?php endforeach; ?>
+
+            <div class="forum-topnav__dd<?php echo $config_active ? " is-active" : ""; ?>">
+                <button type="button" data-dle="dropdown" aria-controls="forum-nav-config" aria-expanded="false">
+                    <svg class="ic" aria-hidden="true"><use href="#wb-i-folder"/></svg>
+                    <span><?php echo $lang["forum_menu_config"]; ?></span>
+                    <svg class="ic" aria-hidden="true"><use href="#wb-i-down"/></svg>
+                </button>
+                <div id="forum-nav-config" class="pop pop--compact" hidden>
+                    <div class="pop__list">
+                        <div class="pop__actions">
+                            <a class="pop__action" href="<?php echo $self_url; ?>&action=categories">
+                                <svg class="ic" aria-hidden="true"><use href="#wb-i-folder"/></svg>
+                                <?php echo $lang["forum_menu_categories"]; ?>
+                            </a>
+                            <a class="pop__action" href="<?php echo $self_url; ?>&action=prefixes">
+                                <svg class="ic" aria-hidden="true"><use href="#wb-i-tag"/></svg>
+                                <?php echo $lang["forum_menu_prefixes"]; ?>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
     </div>
+
+    <?php echo $module_output; ?>
 </div>
 <?php
-echo $module_output;
 echofooter();
-

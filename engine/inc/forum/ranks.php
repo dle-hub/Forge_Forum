@@ -146,97 +146,93 @@ while ( $row = $db->get_row() ) {
 
 <!-- FORM -->
 <div class="mb-20">
-    <button type="button" class="btn bg-teal btn-sm btn-raised" data-toggle="collapse" data-target="#rank-form-panel">
-        <b><i class="fa fa-plus"></i></b>
+    <button type="button" class="btn btn--primary btn-sm" data-toggle="collapse" data-target="#rank-form-panel">
+        <svg class="ic" aria-hidden="true"><use href="#wb-i-plus"/></svg>
         <?php echo $rank_id > 0 ? $lang['forum_rank_btn_edit'] : $lang['forum_rank_btn_add']; ?>
     </button>
-    <?php if ( $rank_id > 0 ): ?>
-    <a href="?mod=forum&action=ranks" class="btn bg-grey-400 btn-xs"><i class="fa fa-times"></i> <?php echo $lang['forum_btn_cancel']; ?></a>
-    <?php endif; ?>
 </div>
 
 <div id="rank-form-panel" class="collapse<?php echo ( $rank_id > 0 || isset($_POST['save_rank']) ) ? ' in' : ''; ?>">
-    <div class="panel panel-default">
-        <div class="panel-heading">
-            <i class="fa fa-<?php echo $rank_id > 0 ? 'edit' : 'plus'; ?> position-left"></i>
-            <?php echo $rank_id > 0 ? $lang['forum_rank_edit'] : $lang['forum_rank_new']; ?>
+    <div class="panel mb-20">
+        <div class="panel__h">
+            <h2><?php echo forum_admin_svg_icon($rank_id > 0 ? 'edit' : 'plus', 'position-left'); ?><?php echo $rank_id > 0 ? $lang['forum_rank_edit'] : $lang['forum_rank_new']; ?></h2>
         </div>
-        <div class="panel-body">
-            <form method="post" action="?mod=forum&action=ranks<?php echo $rank_id > 0 ? '&rank_id=' . $rank_id : ''; ?>">
-                <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
-
-                <table class="form">
-                    <tr>
-                        <td class="field"><label><?php echo $lang['forum_rank_name']; ?> <span class="text-danger">*</span></label></td>
-                        <td>
-                            <input type="text" name="rank_title" class="form-control" required
-                                   value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['title'], ENT_QUOTES, 'UTF-8' ) : ''; ?>"
-                                   placeholder="<?php echo $lang['forum_rank_name_ph']; ?>">
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="field"><label><?php echo $lang['forum_rank_pts']; ?></label></td>
-                        <td>
-                            <input type="number" name="rank_points" class="form-control" style="width:150px;"
-                                   value="<?php echo $edit_rank ? intval( $edit_rank['points'] ) : '0'; ?>">
-                            <span class="help-block"><?php echo $lang['forum_rank_pts_help']; ?></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="field"><label><?php echo $lang['forum_prefix_color']; ?></label></td>
-                        <td>
-                            <input type="text" name="rank_color" class="form-control" style="width:150px;"
-                                   value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['color'], ENT_QUOTES, 'UTF-8' ) : '#001f3f'; ?>">
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="field"><label><?php echo $lang['forum_prefix_icon']; ?></label></td>
-                        <td>
-                            <input type="text" name="rank_icon" class="form-control"
-                                   value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['icon'], ENT_QUOTES, 'UTF-8' ) : 'fa-user'; ?>"
-                                   placeholder="fa-user">
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="field"><label><?php echo $lang['forum_rank_image']; ?></label></td>
-                        <td>
-                            <input type="text" name="rank_image" class="form-control" style="max-width:320px;"
-                                   value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['image'] ?? '', ENT_QUOTES, 'UTF-8' ) : ''; ?>"
-                                   placeholder="<?php echo $lang['forum_rank_image_ph']; ?>">
-                            <span class="help-block text-muted text-size-small"><?php echo $lang['forum_rank_image_help']; ?></span>
-                            <?php if ( $edit_rank && ! empty( $edit_rank['image'] ) && forum_rank_image_url( $edit_rank['image'] ) ): ?>
-                            <div style="margin-top:8px;">
-                                <img src="<?php echo htmlspecialchars( forum_rank_image_url( $edit_rank['image'] ), ENT_QUOTES, 'UTF-8' ); ?>" alt="" style="max-height:32px;border:1px solid #e5e7eb;border-radius:4px;padding:2px;background:#fff;">
-                            </div>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="field"><label><?php echo $lang['forum_rank_badge']; ?></label></td>
-                        <td>
-                            <input type="text" name="rank_badge" class="form-control"
-                                   value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['badge_text'], ENT_QUOTES, 'UTF-8' ) : ''; ?>"
-                                   placeholder="<?php echo $lang['forum_rank_badge_ph']; ?>">
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="submit" colspan="2">
-                            <button type="submit" name="save_rank" class="btn bg-teal btn-sm btn-raised">
-                                <i class="fa fa-check"></i> <?php echo $rank_id > 0 ? $lang['forum_btn_update'] : $lang['forum_btn_save']; ?>
-                            </button>
-                        </td>
-                    </tr>
-                </table>
-            </form>
-        </div>
+        <form method="post" action="?mod=forum&action=ranks<?php echo $rank_id > 0 ? '&rank_id=' . $rank_id : ''; ?>" class="article-form">
+            <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+            <div class="srows">
+                <div class="srow">
+                    <div class="srow__t"><label for="forum-rank-title"><?php echo $lang['forum_rank_name']; ?> <span class="text-danger">*</span></label></div>
+                    <div class="srow__f">
+                        <input id="forum-rank-title" type="text" name="rank_title" class="form-control" required
+                               value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['title'], ENT_QUOTES, 'UTF-8' ) : ''; ?>"
+                               placeholder="<?php echo $lang['forum_rank_name_ph']; ?>">
+                    </div>
+                </div>
+                <div class="srow">
+                    <div class="srow__t">
+                        <label for="forum-rank-points"><?php echo $lang['forum_rank_pts']; ?></label>
+                        <small><?php echo $lang['forum_rank_pts_help']; ?></small>
+                    </div>
+                    <div class="srow__f">
+                        <input id="forum-rank-points" type="number" name="rank_points" class="form-control" style="max-width:10.42em;text-align:center;"
+                               value="<?php echo $edit_rank ? intval( $edit_rank['points'] ) : '0'; ?>">
+                    </div>
+                </div>
+                <div class="srow">
+                    <div class="srow__t"><label for="forum-rank-color"><?php echo $lang['forum_prefix_color']; ?></label></div>
+                    <div class="srow__f">
+                        <input id="forum-rank-color" type="text" dir="ltr" name="rank_color" class="form-control" style="max-width:10.42em;text-align:center;"
+                               value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['color'], ENT_QUOTES, 'UTF-8' ) : '#001f3f'; ?>">
+                    </div>
+                </div>
+                <div class="srow">
+                    <div class="srow__t"><label for="forum-rank-icon"><?php echo $lang['forum_prefix_icon']; ?></label></div>
+                    <div class="srow__f">
+                        <input id="forum-rank-icon" type="text" dir="ltr" name="rank_icon" class="form-control"
+                               value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['icon'], ENT_QUOTES, 'UTF-8' ) : 'fa-user'; ?>"
+                               placeholder="fa-user">
+                    </div>
+                </div>
+                <div class="srow">
+                    <div class="srow__t">
+                        <label for="forum-rank-image"><?php echo $lang['forum_rank_image']; ?></label>
+                        <small><?php echo $lang['forum_rank_image_help']; ?></small>
+                    </div>
+                    <div class="srow__f">
+                        <input id="forum-rank-image" type="text" dir="auto" name="rank_image" class="form-control" style="max-width:22em;"
+                               value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['image'] ?? '', ENT_QUOTES, 'UTF-8' ) : ''; ?>"
+                               placeholder="<?php echo $lang['forum_rank_image_ph']; ?>">
+                        <?php if ( $edit_rank && ! empty( $edit_rank['image'] ) && forum_rank_image_url( $edit_rank['image'] ) ): ?>
+                        <img src="<?php echo htmlspecialchars( forum_rank_image_url( $edit_rank['image'] ), ENT_QUOTES, 'UTF-8' ); ?>" alt="" style="max-height:32px;border:1px solid var(--line);border-radius:var(--r-sm);padding:2px;background:var(--paper);">
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <div class="srow">
+                    <div class="srow__t"><label for="forum-rank-badge"><?php echo $lang['forum_rank_badge']; ?></label></div>
+                    <div class="srow__f">
+                        <input id="forum-rank-badge" type="text" dir="auto" name="rank_badge" class="form-control"
+                               value="<?php echo $edit_rank ? htmlspecialchars( $edit_rank['badge_text'], ENT_QUOTES, 'UTF-8' ) : ''; ?>"
+                               placeholder="<?php echo $lang['forum_rank_badge_ph']; ?>">
+                    </div>
+                </div>
+            </div>
+            <div class="panel__f article-actions">
+                <button type="submit" name="save_rank" class="btn btn--primary">
+                    <svg class="ic" aria-hidden="true"><use href="#wb-i-check"/></svg><?php echo $rank_id > 0 ? $lang['forum_btn_update'] : $lang['forum_btn_save']; ?>
+                </button>
+                <?php if ( $rank_id > 0 ): ?>
+                <a href="?mod=forum&action=ranks" class="btn"><?php echo $lang['forum_btn_cancel']; ?></a>
+                <?php endif; ?>
+            </div>
+        </form>
     </div>
 </div>
 
 <!-- RÜTBE LİSTESİ -->
-<div class="panel panel-default">
-    <div class="panel-heading">
-        <i class="fa fa-trophy position-left"></i> <?php echo $lang['forum_rank_list']; ?>
-        <span class="label label-primary position-right"><?php echo count( $all_ranks ); ?> <?php echo $lang['forum_promo_count']; ?></span>
+<div class="panel">
+    <div class="panel__h">
+        <h2><svg class="ic" aria-hidden="true"><use href="#wb-i-chart"/></svg> <?php echo $lang['forum_rank_list']; ?></h2>
+        <div class="r"><span class="label label-primary"><?php echo count( $all_ranks ); ?> <?php echo $lang['forum_promo_count']; ?></span></div>
     </div>
 
     <?php if ( count( $all_ranks ) > 0 ): ?>
@@ -260,7 +256,7 @@ while ( $row = $db->get_row() ) {
                     <td><?php echo $r['id']; ?></td>
                     <td>
                         <span style="color:<?php echo htmlspecialchars( $r['color'], ENT_QUOTES, 'UTF-8' ); ?>;">
-                            <i class="fa <?php echo htmlspecialchars( $r['icon'], ENT_QUOTES, 'UTF-8' ); ?> position-left"></i>
+                            <?php echo forum_admin_svg_icon($r['icon'], 'position-left'); ?>
                             <strong><?php echo htmlspecialchars( $r['title'], ENT_QUOTES, 'UTF-8' ); ?></strong>
                         </span>
                     </td>
@@ -269,7 +265,7 @@ while ( $row = $db->get_row() ) {
                         <span style="display:inline-block;width:30px;height:18px;background:<?php echo htmlspecialchars( $r['color'], ENT_QUOTES, 'UTF-8' ); ?>;border-radius:3px;"></span>
                         <code><?php echo htmlspecialchars( $r['color'], ENT_QUOTES, 'UTF-8' ); ?></code>
                     </td>
-                    <td><i class="fa <?php echo htmlspecialchars( $r['icon'], ENT_QUOTES, 'UTF-8' ); ?>"></i></td>
+                    <td><?php echo forum_admin_svg_icon($r['icon']); ?></td>
                     <td>
                         <?php if ( ! empty( $r['image'] ) && forum_rank_image_url( $r['image'] ) ): ?>
                         <img src="<?php echo htmlspecialchars( forum_rank_image_url( $r['image'] ), ENT_QUOTES, 'UTF-8' ); ?>" alt="" style="max-height:22px;max-width:60px;object-fit:contain;">
@@ -312,49 +308,49 @@ while ( $row = $db->get_row() ) {
         </table>
     </div>
     <?php else: ?>
-    <div class="panel-body">
-        <div class="alert alert-info no-margin">
-            <i class="fa fa-info-circle"></i> <?php echo $lang['forum_rank_empty']; ?>
-        </div>
+    <div class="mempty">
+        <svg class="ic" aria-hidden="true"><use href="#wb-i-info"/></svg><?php echo $lang['forum_rank_empty']; ?>
     </div>
     <?php endif; ?>
 </div>
 
-<div class="panel panel-default mt-20">
-    <div class="panel-heading"><i class="fa fa-user-plus position-left"></i> <?php echo $lang['forum_rank_assign_title']; ?></div>
-    <div class="panel-body">
-        <form method="post" action="?mod=forum&action=ranks" class="form-horizontal">
-            <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
-            <div class="form-group">
-                <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_rank_assign_user']; ?></label>
-                <div class="col-md-10 col-sm-9">
-                    <input type="text" name="assign_username" class="form-control" style="max-width:280px;" placeholder="<?php echo $lang['forum_rank_assign_user_ph']; ?>" required>
+<div class="panel mt-20">
+    <div class="panel__h">
+        <h2><svg class="ic" aria-hidden="true"><use href="#wb-i-user"/></svg> <?php echo $lang['forum_rank_assign_title']; ?></h2>
+    </div>
+    <form method="post" action="?mod=forum&action=ranks" class="article-form">
+        <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+        <div class="srows">
+            <div class="srow">
+                <div class="srow__t"><label for="forum-rank-assign-user"><?php echo $lang['forum_rank_assign_user']; ?></label></div>
+                <div class="srow__f">
+                    <input id="forum-rank-assign-user" type="text" name="assign_username" class="form-control" style="max-width:18em;" placeholder="<?php echo $lang['forum_rank_assign_user_ph']; ?>" required>
                 </div>
             </div>
-            <div class="form-group">
-                <label class="control-label col-md-2 col-sm-3"><?php echo $lang['forum_rank_assign_rank']; ?></label>
-                <div class="col-md-10 col-sm-9">
-                    <select name="assign_rank_id" class="uniform" data-width="320">
+            <div class="srow">
+                <div class="srow__t">
+                    <label for="forum-rank-assign-rank"><?php echo $lang['forum_rank_assign_rank']; ?></label>
+                    <small><?php echo $lang['forum_rank_assign_help']; ?></small>
+                </div>
+                <div class="srow__f">
+                    <select id="forum-rank-assign-rank" name="assign_rank_id" class="uniform" data-container="body">
                         <option value="0"><?php echo $lang['forum_rank_assign_auto']; ?></option>
                         <?php foreach ( $all_ranks as $r ): ?>
                         <option value="<?php echo intval( $r['id'] ); ?>"><?php echo htmlspecialchars( $r['title'], ENT_QUOTES, 'UTF-8' ); ?> (<?php echo intval( $r['points'] ); ?> <?php echo $lang['forum_rank_pts_short']; ?>)</option>
                         <?php endforeach; ?>
                     </select>
-                    <span class="help-block text-muted text-size-small"><?php echo $lang['forum_rank_assign_help']; ?></span>
                 </div>
             </div>
-            <div class="form-group">
-                <div class="col-md-10 col-md-offset-2 col-sm-9 col-sm-offset-3">
-                    <button type="submit" name="assign_user_rank" class="btn bg-teal btn-sm btn-raised">
-                        <i class="fa fa-check position-left"></i><?php echo $lang['forum_rank_assign_btn']; ?>
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
+        </div>
+        <div class="panel__f article-actions">
+            <button type="submit" name="assign_user_rank" class="btn btn--primary">
+                <svg class="ic" aria-hidden="true"><use href="#wb-i-check"/></svg><?php echo $lang['forum_rank_assign_btn']; ?>
+            </button>
+        </div>
+    </form>
 </div>
 
 <div class="alert alert-info mt-20">
-    <i class="fa fa-lightbulb-o"></i>
+    <svg class="ic" aria-hidden="true"><use href="#wb-i-info"/></svg>
     <strong><?php echo $lang['forum_rank_info_title']; ?></strong> <?php echo $lang['forum_rank_info_desc']; ?>
 </div>

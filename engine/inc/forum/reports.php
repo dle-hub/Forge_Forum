@@ -126,13 +126,13 @@ function reportAction(action, id, extra) {
   <ul class="nav nav-tabs nav-tabs-solid">
     <li class="<?php echo $tab == "pending" ? "active" : ""; ?>">
       <a href="?mod=forum&action=reports&tab=pending">
-        <i class="fa fa-exclamation-triangle text-danger position-left"></i> <?php echo $lang['forum_rep_pending']; ?>
+        <svg class="ic text-danger position-left" aria-hidden="true"><use href="#wb-i-warn"/></svg> <?php echo $lang['forum_rep_pending']; ?>
         <span class="label label-danger position-right"><?php echo $totalPending; ?></span>
       </a>
     </li>
     <li class="<?php echo $tab == "resolved" ? "active" : ""; ?>">
       <a href="?mod=forum&action=reports&tab=resolved">
-        <i class="fa fa-check-circle text-success position-left"></i> <?php echo $lang['forum_rep_resolved']; ?>
+        <svg class="ic text-success position-left" aria-hidden="true"><use href="#wb-i-check"/></svg> <?php echo $lang['forum_rep_resolved']; ?>
         <span class="label label-success position-right"><?php echo $totalResolved; ?></span>
       </a>
     </li>
@@ -167,15 +167,12 @@ function reportAction(action, id, extra) {
                     ? $r["topic_title"]
                     : strip_tags($r["post_text"]);
                 $targetUrl = $isTopic
-                    ? $config["http_home_url"] .
-                        "forum/" .
-                        $r["target_id"] .
-                        "-topic.html"
-                    : $config["http_home_url"] .
-                        "forum/topic/" .
-                        $r["post_topic_id"] .
-                        "/#post-" .
-                        $r["target_id"];
+                    ? forum_admin_topic_url($r["target_id"])
+                    : forum_admin_topic_url(
+                        $r["post_topic_id"],
+                        "",
+                        $r["target_id"],
+                    );
                 $statusLabel =
                     $r["status"] == 1
                         ? '<span class="label label-success">' . $lang['forum_rep_solved'] . '</span>'

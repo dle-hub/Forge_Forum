@@ -1,8 +1,35 @@
 # Forge Forum — Güncelleme Notları
 
-**Sürüm:** 1.2.0 — **Tarih:** 19.10.2026
+**Sürüm:** 1.3.0 — **Tarih:** 29.12.2026
+
+> **DLE 22 uyumluluk sürümü.** Bu sürümün tamamı DataLife Engine 22.0 yönetim paneli
+> ve ön yüz altyapısına uyarlanmıştır (`dleversion` 22.0). Ön yüz özelliklerinde 1.2.0
+> ile gelen tüm modüller korunur.
 
 ---
+
+## 🆕 Yönetim Paneli DLE 22 Uyumu
+
+- **DLE 22 yönetim kabuğu.** Forum yönetim bölümü klasik (tam sayfa) modül olarak işaretlenir (`admin_modules['forum'] = false`); DLE 22'nin workspace/sekme keşfi iç bağlantıları doğrulamaya takılmaz ve "geçersiz ayar" hatası oluşmaz. `engine/inc/forum.php`
+- **Ayarlar sayfası DLE 22 `syscon` görünümü.** `news-list systemsettings` düzeni: solda `setnav` sekmeleri (Görünüm, Tema, Puanlar, İzinler, Editör, Öne Çıkarma, Ekler, Anketler, Ek Özellikler, Modüller), sağda `.setgrp` grupları ve üstte sabit **Kaydet** butonu. Canlı ayar arama (`search_forum_settings`), eşleşen satır vurgulama, bulunamadı uyarısı. Tema rengi için renk seçici + hazır palet + anlık önizleme. `engine/inc/forum/settings.php`
+- **Kategori yönetimi DLE 22 görünümü.** Kategori ve önek listeleri DLE 22 tablo/panel düzeni ve SVG ikonlarla yenilendi; satır işlemleri ve sıralama korunur. `engine/inc/forum/categories.php`, `engine/inc/forum/prefixes.php`
+- **Rütbe ayarları yenilendi.** Yeni/düzenle rütbe formu katlanabilir panel + DLE 22 `article-form` satır düzeni (tablo değil). "Rütbeyi Uygula" butonu ve tüm form butonları tek satırda, yazıları sığacak şekilde hizalandı. Rütbe listesi tablosu ve kullanıcıya rütbe atama formu DLE 22 bileşenleriyle güncellendi. `engine/inc/forum/ranks.php`
+- **Font Awesome → DLE 22 SVG ikonları.** Yönetim arayüzü `#wb-i-*` SVG sembollerini kullanır; ikon seçici eşlemesi (`forumFaMap`) kapsam hatası düzeltildi. `engine/inc/forum/admin_ui_helper.php`, `engine/inc/forum/cat_icon_helper.php`
+- **Yeni yönetim varlıkları.** `public/adminpanel/javascripts/forum-admin.js` ve `public/adminpanel/stylesheets/forum-admin.css` eklendi; tüm statik varlıklar `cache_id` ile sürümlenir.
+- **Admin bölüm ikonu.** `_admin_sections.icon` artık PNG yerine gömülü SVG `module-forum` sembolüdür; kurulum, yükseltme ve yeniden etkinleştirme SQL bu sembolü yazar. `forge_forum.xml`, `engine/modules/forum/init.php`
+- **Yönetim sayfaları DLE 22 bileşenleriyle güncellendi.** Ana sayfa, konular, izinler, anketler, etiketler, öne çıkarma, araçlar, çöp kutusu, şikayetler, onay, rütbeler, kelime filtresi ve ayarlar ekranları DLE 22 `panel`/`article-form`/`btn`/`switch`/`uniform` bileşenlerine geçirildi. `engine/inc/forum/*.php`
+
+## ✅ Düzeltmeler
+
+- **"Geçersiz ayarlar. Girilen değerleri kontrol edin." hatası.** Tema rengi dahil ayarlar kaydedilirken DLE 22'nin modül/rota doğrulamasına takılan `admin_modules['forum']` kaydı düzeltildi; ayarlar sayfası artık `syscon` gibi tek formda hatasız kaydeder. `engine/inc/forum.php`, `engine/inc/forum/settings.php`
+- **Rütbe uygula butonu.** "Rütbeyi Uygula" butonu dar sütunda dikey kırılıyor ve yazısı taşıyordu; buton stili ve genişliği düzeltildi. `engine/inc/forum/ranks.php`, `public/adminpanel/stylesheets/forum-admin.css`
+- **Font Awesome fallback'i.** DLE 22'de `public/fonts/fontawesome` paketle gelmediği için eklentinin içindeki `public/editor/froala/fonts/font-awesome.css` otomatik devreye alınır; forum sayfalarında ikonlar kaybolmaz. `engine/modules/forum/init.php`
+- **Editör içeriği görünümü.** Konu/mesaj gövdesi `fr-view` sınıfıyla render edilir; Froala içerik stilleri her iki tema setinde düzgün uygulanır. `templates/{air_tema,Default}/forum/post.tpl`
+- **İstatistik ızgarası ve kategori başlığı.** İstatistik kartları 6/3/2 sütunlu duyarlı ızgara, kategori başlık çubuğunda beyaz başlık ve toggle rengi. `templates/{air_tema,Default}/forum/forum.css`
+
+---
+
+## v1.2.0 — 19.10.2026
 
 ## 🆕 Yeni Özellikler
 

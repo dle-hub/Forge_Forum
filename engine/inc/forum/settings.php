@@ -132,33 +132,38 @@ if (isset($_POST["save_settings"])) {
     return;
 }
 
-function showRow($t, $d, $f)
+function showRow($t, $d, $f, $class = "")
 {
-    echo "<tr><td class=\"col-xs-6 col-sm-6 col-md-7\"><h6 class=\"media-heading text-semibold\">{$t}</h6><div class=\"text-muted text-size-small hidden-xs\">{$d}</div></td><td class=\"col-xs-6 col-sm-6 col-md-5\">{$f}</td></tr>";
+    static $row = 0;
+    $row++;
+    $class = $class ? "srow " . $class : "srow";
+    echo "<div class=\"{$class}\">
+        <div class=\"srow__t\"><b id=\"forum-set-title-{$row}\">{$t}</b><small id=\"forum-set-desc-{$row}\">{$d}</small></div>
+        <div class=\"srow__f\">{$f}</div>
+        </div>";
 }
 function forumSettingsPanelOpen($id, $title, $visible = false)
 {
-    $style = $visible ? "" : " style=\"display:none\"";
-    echo "<div id=\"{$id}\" class=\"panel panel-flat forum-settings-panel\"{$style}>";
-    echo "<div class=\"panel-body border-bottom\">{$title}</div>";
-    echo "<table class=\"table table-striped\">";
+    $group = preg_replace('/^forum-set-/', '', $id);
+    $hidden = ($visible || $group === "view") ? "" : " hidden";
+    echo '<div id="' . htmlspecialchars($id, ENT_QUOTES, "UTF-8") . '" class="panel setgrp" data-group="' . htmlspecialchars($group, ENT_QUOTES, "UTF-8") . '"' . $hidden . '>';
+    echo '<div class="panel__h"><h2>' . $title . '</h2></div>';
+    echo '<div class="srows">';
 }
 function forumSettingsPanelClose()
 {
-    echo "</table></div>";
+    echo '</div></div>';
 }
 function yn($n, $s)
 {
-    global $lang;
-    $y = $s == "1" ? " selected" : "";
-    $n2 = $s == "0" ? " selected" : "";
-    return "<select class=\"uniform\" name=\"{$n}\" data-width=\"150\"><option value=\"1\"{$y}>" . $lang['forum_set_on'] . "</option><option value=\"0\"{$n2}>" . $lang['forum_set_off'] . "</option></select>";
+    $checked = $s == "1" ? " checked" : "";
+    return "<input class=\"switch\" type=\"checkbox\" name=\"{$n}\" value=\"1\"{$checked}>";
 }
 function editorTypeSelect($n, $s)
 {
     $froala = $s == "froala" ? " selected" : "";
     $tinymce = $s == "tinymce" ? " selected" : "";
-    return "<select class=\"uniform\" name=\"{$n}\" data-width=\"150\"><option value=\"froala\"{$froala}>Froala Editor</option><option value=\"tinymce\"{$tinymce}>TinyMCE</option></select>";
+    return "<select class=\"uniform\" data-container=\"body\" name=\"{$n}\"><option value=\"froala\"{$froala}>Froala Editor</option><option value=\"tinymce\"{$tinymce}>TinyMCE</option></select>";
 }
 function themeModeSelect($n, $s)
 {
@@ -172,17 +177,17 @@ function themeModeSelect($n, $s)
     $light_label = $lang["forum_set_theme_light"] ?? "Açık (Light)";
     $dark_label = $lang["forum_set_theme_dark"] ?? "Koyu (Dark)";
     $system_label = $lang["forum_set_theme_system"] ?? "Sistem (Otomatik)";
-    return "<select class=\"uniform\" name=\"{$n}\" data-width=\"180\"><option value=\"theme\"{$theme}>{$theme_label}</option><option value=\"light\"{$light}>{$light_label}</option><option value=\"dark\"{$dark}>{$dark_label}</option><option value=\"system\"{$system}>{$system_label}</option></select>";
+    return "<select class=\"uniform\" data-container=\"body\" name=\"{$n}\"><option value=\"theme\"{$theme}>{$theme_label}</option><option value=\"light\"{$light}>{$light_label}</option><option value=\"dark\"{$dark}>{$dark_label}</option><option value=\"system\"{$system}>{$system_label}</option></select>";
 }
 function num($n, $v, $w = "100")
 {
-    return "<input type=\"number\" name=\"{$n}\" class=\"form-control width-{$w}\" value=\"" .
+    return "<input type=\"number\" name=\"{$n}\" class=\"form-control\" style=\"max-width:10.42em;text-align:center;\" value=\"" .
         intval($v) .
         "\">";
 }
 function txt($n, $v, $w = "350")
 {
-    return "<input type=\"text\" name=\"{$n}\" class=\"form-control width-{$w}\" value=\"" .
+    return "<input type=\"text\" dir=\"auto\" name=\"{$n}\" class=\"form-control\" value=\"" .
         htmlspecialchars($v, ENT_QUOTES, "UTF-8") .
         "\">";
 }
@@ -228,29 +233,33 @@ function themeHeaderColorPicker($name, $value)
         $swatches .=
             '<button type="button" class="forum-theme-swatch" data-color="' .
             $preset .
-            '" style="width:30px;height:30px;background:' .
+            '" style="background:' .
             $preset .
-            ';border:2px solid #fff;box-shadow:0 0 0 1px #d1d5db;border-radius:4px;margin:0 6px 6px 0;cursor:pointer;" title="' .
+            ';" title="' .
+            $preset .
+            '" aria-label="' .
             $preset .
             '"></button>';
     }
     return '<div class="forum-theme-color-field" data-default="#1d2d44">'
-        . '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'
+        . '<div class="forum-theme-color-row">'
         . '<input type="color" id="forum_theme_header_picker" value="' .
         htmlspecialchars($value, ENT_QUOTES, "UTF-8") .
-        '" style="width:54px;height:38px;padding:2px;border:1px solid #d1d5db;border-radius:4px;cursor:pointer;background:#fff;">'
-        . '<input type="text" name="' .
+        '" aria-label="' .
+        htmlspecialchars($lang["forum_set_theme_header"] ?? "Tema Rengi", ENT_QUOTES, "UTF-8") .
+        '">'
+        . '<input type="text" dir="ltr" name="' .
         $name .
-        '" id="forum_theme_header_hex" class="form-control" style="width:110px;" value="' .
+        '" id="forum_theme_header_hex" class="form-control" style="max-width:9em;text-align:center;" value="' .
         htmlspecialchars($value, ENT_QUOTES, "UTF-8") .
         '" maxlength="7" placeholder="#1d2d44">'
-        . '<span id="forum_theme_header_preview" style="display:inline-flex;align-items:center;justify-content:space-between;min-width:180px;padding:8px 12px;border-radius:4px;color:#fff;font-size:12px;font-weight:600;background:' .
+        . '<span id="forum_theme_header_preview" class="forum-theme-preview" style="background:' .
         htmlspecialchars($value, ENT_QUOTES, "UTF-8") .
         ';">' .
         htmlspecialchars($lang["forum_set_theme_header_preview"] ?? "Kategori Başlığı", ENT_QUOTES, "UTF-8") .
-        ' <i class="fa fa-minus" style="opacity:.75;"></i></span>'
+        ' <svg class="ic" aria-hidden="true"><use href="#wb-i-x"/></svg></span>'
         . "</div>"
-        . '<div style="margin-top:10px;">' .
+        . '<div class="forum-theme-swatches">' .
         $swatches .
         "</div></div>";
 }
@@ -262,103 +271,31 @@ $editor_reply_label = $lang["forum_set_editor_reply"] ?? "Yorum / cevap editör�
 $editor_reply_desc = $lang["forum_set_editor_reply_desc"] ?? "Hızlı cevap kutusu için editör.";
 ?>
 
-<script>
-function forumSettingsChangeTab(obj, panelId) {
-    $("#forum-settings-nav > ul.navbar-nav > li").removeClass("active");
-    $(obj).parent().addClass("active");
-    $(".forum-settings-panel").hide();
-    $("#" + panelId).show();
-    return false;
-}
-$(function() {
-    var $settingTabs = $("#forum-settings-nav > ul.navbar-nav > li");
-    $("#forum_settings_search").on("keyup", function() {
-        var findText = $(this).val().toLowerCase();
-        var tabs = 0;
-        var totalcount = 0;
-        $(".forum-settings-panel").each(function() {
-            var count = 0;
-            var $panel = $(this);
-            $panel.find(".table tr").each(function() {
-                var $row = $(this);
-                var text = $row.find("td:eq(0)").text().toLowerCase();
-                if (findText && text.indexOf(findText) === -1) {
-                    $row.hide();
-                } else {
-                    count++;
-                    totalcount++;
-                    $row.show();
-                }
-            });
-            var $tab = $settingTabs.eq(tabs);
-            if (count > 0) {
-                $tab.show();
-            } else if (findText) {
-                $tab.hide();
-            } else {
-                $tab.show();
-            }
-            tabs++;
-        });
-        if (findText && !$settingTabs.filter(":visible").hasClass("active")) {
-            $settingTabs.filter(":visible").first().find("a").click();
-        }
-        $("#forum_settings_found").text((findText && !totalcount) ? "<?php echo addslashes($forum_set_not_found); ?>" : "");
-        if (!findText) {
-            $(".forum-settings-panel .table tr").show();
-            $settingTabs.show();
-        }
-    });
-    function forumThemeSyncColor(color) {
-        color = (color || "").toLowerCase();
-        if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(color)) {
-            return;
-        }
-        if (color.length === 4) {
-            color = "#" + color[1] + color[1] + color[2] + color[2] + color[3] + color[3];
-        }
-        $("#forum_theme_header_picker").val(color);
-        $("#forum_theme_header_hex").val(color);
-        $("#forum_theme_header_preview").css("background", color);
-    }
-    $("#forum_theme_header_picker").on("input change", function() {
-        forumThemeSyncColor(this.value);
-    });
-    $("#forum_theme_header_hex").on("input change", function() {
-        forumThemeSyncColor(this.value);
-    });
-    $(document).on("click", ".forum-theme-swatch", function() {
-        forumThemeSyncColor($(this).data("color"));
-    });
-});
-</script>
-
-<div style="position:relative">
-    <input type="text" class="form-control mb-10" id="forum_settings_search" placeholder="<?php echo htmlspecialchars($forum_set_search, ENT_QUOTES, "UTF-8"); ?>" autocomplete="off">
-    <span id="forum_settings_found" class="text-muted text-size-small hidden-xs" style="position:absolute;top:.208em;right:0;"></span>
-</div>
-
-<div class="navbar navbar-default navbar-component navbar-xs systemsettings" id="forum-settings-filter">
-    <ul class="nav navbar-nav visible-xs-block">
-        <li class="full-width text-center"><a data-toggle="collapse" data-target="#forum-settings-nav"><i class="fa fa-bars"></i></a></li>
-    </ul>
-    <div class="navbar-collapse collapse" id="forum-settings-nav">
-        <ul class="nav navbar-nav">
-            <li class="active"><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-view');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_view'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-eye position-left"></i><?php echo $lang['forum_set_section_view']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-theme');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_theme'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-paint-brush position-left"></i><?php echo $lang['forum_set_section_theme']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-points');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_points'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-star position-left"></i><?php echo $lang['forum_set_section_points']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-perms');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_perms'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-shield position-left"></i><?php echo $lang['forum_set_section_perms']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-editor');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_editor'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-pencil position-left"></i><?php echo $lang['forum_set_section_editor']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-bump');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_bump'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-level-up position-left"></i><?php echo $lang['forum_set_section_bump']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-files');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_attachments'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-paperclip position-left"></i><?php echo $lang['forum_set_section_attachments']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-polls');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_polls'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-bar-chart position-left"></i><?php echo $lang['forum_set_section_polls']; ?></a></li>
-            <li><a href="#" onclick="return forumSettingsChangeTab(this, 'forum-set-features');" class="tip" title="<?php echo htmlspecialchars($lang['forum_set_section_features'], ENT_QUOTES, "UTF-8"); ?>"><i class="fa fa-toggle-on position-left"></i><?php echo $lang['forum_set_section_features']; ?></a></li>
-        </ul>
+<div class="news-list systemsettings">
+    <div class="phead">
+        <div class="sheet__find setfind">
+            <svg class="ic" aria-hidden="true"><use href="#wb-i-search"/></svg>
+            <input type="search" class="field" name="search_forum_settings" id="search_forum_settings" placeholder="<?php echo htmlspecialchars($forum_set_search, ENT_QUOTES, "UTF-8"); ?>" aria-label="<?php echo htmlspecialchars($forum_set_search, ENT_QUOTES, "UTF-8"); ?>">
+        </div>
     </div>
-</div>
-
-<form method="post" action="?mod=forum&action=settings" class="systemsettings">
-    <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+    <div class="setwrap">
+        <aside class="setnav panel">
+            <nav class="sidenav" id="forum-settings-nav" aria-label="<?php echo htmlspecialchars($lang["forum_set_panel_title"] ?? $lang["forum_admin_title"], ENT_QUOTES, "UTF-8"); ?>">
+                <a href="#forum-set-view" data-forum-settings-group="view" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#wb-i-eye"/></svg><span><?php echo $lang['forum_set_section_view']; ?></span></a>
+                <a href="#forum-set-theme" data-forum-settings-group="theme"><svg class="ic" aria-hidden="true"><use href="#wb-i-brush"/></svg><span><?php echo $lang['forum_set_section_theme']; ?></span></a>
+                <a href="#forum-set-points" data-forum-settings-group="points"><svg class="ic" aria-hidden="true"><use href="#wb-i-chart"/></svg><span><?php echo $lang['forum_set_section_points']; ?></span></a>
+                <a href="#forum-set-perms" data-forum-settings-group="perms"><svg class="ic" aria-hidden="true"><use href="#wb-i-shield"/></svg><span><?php echo $lang['forum_set_section_perms']; ?></span></a>
+                <a href="#forum-set-editor" data-forum-settings-group="editor"><svg class="ic" aria-hidden="true"><use href="#wb-i-edit"/></svg><span><?php echo $lang['forum_set_section_editor']; ?></span></a>
+                <a href="#forum-set-bump" data-forum-settings-group="bump"><svg class="ic" aria-hidden="true"><use href="#wb-i-up"/></svg><span><?php echo $lang['forum_set_section_bump']; ?></span></a>
+                <a href="#forum-set-files" data-forum-settings-group="files"><svg class="ic" aria-hidden="true"><use href="#wb-i-link"/></svg><span><?php echo $lang['forum_set_section_attachments']; ?></span></a>
+                <a href="#forum-set-polls" data-forum-settings-group="polls"><svg class="ic" aria-hidden="true"><use href="#wb-i-poll"/></svg><span><?php echo $lang['forum_set_section_polls']; ?></span></a>
+                <a href="#forum-set-features" data-forum-settings-group="features"><svg class="ic" aria-hidden="true"><use href="#wb-i-check"/></svg><span><?php echo $lang['forum_set_section_features']; ?></span></a>
+                <a href="#forum-set-modules" data-forum-settings-group="modules"><svg class="ic" aria-hidden="true"><use href="#wb-i-puzzle"/></svg><span><?php echo $lang['forum_set_section_modules']; ?></span></a>
+            </nav>
+        </aside>
+        <form method="post" action="?mod=forum&action=settings" class="setbody article-form" id="forum-settings">
+            <input type="hidden" name="user_hash" value="<?php echo $dle_login_hash; ?>">
+            <div id="forum-foundresult" class="panel mempty" role="status" hidden><svg class="ic" aria-hidden="true"><use href="#wb-i-search"/></svg><?php echo htmlspecialchars($forum_set_not_found, ENT_QUOTES, "UTF-8"); ?></div>
 
 <?php
 forumSettingsPanelOpen("forum-set-view", $lang["forum_set_section_view"], true);
@@ -474,8 +411,180 @@ showRow($lang['forum_set_edit_mods'], $lang['forum_set_edit_mods_desc'], yn("ena
 forumSettingsPanelClose();
 ?>
 
-    <div style="margin-bottom:2.08em;margin-top:1em;">
-        <button type="submit" name="save_settings" class="btn bg-teal btn-raised position-left"><i class="fa fa-floppy-o position-left"></i><?php echo $lang['forum_set_save_btn']; ?></button>
+            <div class="article-save">
+                <button type="submit" name="save_settings" class="btn btn--primary"><svg class="ic" aria-hidden="true"><use href="#wb-i-save"/></svg><?php echo $lang['forum_set_save_btn']; ?></button>
+            </div>
+        </form>
     </div>
-</form>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var root = document.querySelector('.forum-admin .news-list.systemsettings');
+    if (!root) {
+        return;
+    }
+
+    var nav = root.querySelector('#forum-settings-nav');
+    var groups = Array.prototype.slice.call(root.querySelectorAll('.setgrp'));
+    var search = root.querySelector('#search_forum_settings');
+    var result = root.querySelector('#forum-foundresult');
+
+    function highlightText(searchTerm, element) {
+        element.querySelectorAll('.highlighted-text').forEach(function (mark) {
+            mark.replaceWith(document.createTextNode(mark.textContent));
+        });
+        element.normalize();
+        if (!searchTerm) {
+            return;
+        }
+        var walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        var nodes = [];
+        while (walker.nextNode()) {
+            nodes.push(walker.currentNode);
+        }
+        nodes.forEach(function (node) {
+            var text = node.textContent;
+            var lower = text.toLowerCase();
+            var index = lower.indexOf(searchTerm);
+            if (index === -1) {
+                return;
+            }
+            var fragment = document.createDocumentFragment();
+            var start = 0;
+            while (index !== -1) {
+                fragment.append(document.createTextNode(text.slice(start, index)));
+                var mark = document.createElement('span');
+                mark.className = 'highlighted-text';
+                mark.textContent = text.slice(index, index + searchTerm.length);
+                fragment.append(mark);
+                start = index + searchTerm.length;
+                index = lower.indexOf(searchTerm, start);
+            }
+            fragment.append(document.createTextNode(text.slice(start)));
+            node.replaceWith(fragment);
+        });
+    }
+
+    function changeGroup(group) {
+        if (!groups.some(function (item) { return item.dataset.group === group; })) {
+            return;
+        }
+        nav.querySelectorAll('a').forEach(function (link) {
+            link.removeAttribute('aria-current');
+        });
+        var active = nav.querySelector('[data-forum-settings-group="' + group + '"]');
+        if (active) {
+            active.setAttribute('aria-current', 'page');
+        }
+        groups.forEach(function (item) {
+            item.hidden = item.dataset.group !== group;
+        });
+    }
+
+    nav.addEventListener('click', function (event) {
+        var link = event.target.closest('a[data-forum-settings-group]');
+        if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        event.preventDefault();
+        var changed = !link.hasAttribute('aria-current');
+        changeGroup(link.getAttribute('data-forum-settings-group'));
+        if (changed) {
+            window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+        }
+    });
+
+    if (search) {
+        search.addEventListener('input', function () {
+            var findText = search.value.toLowerCase();
+            var totalcount = 0;
+            groups.forEach(function (group) {
+                var count = 0;
+                group.querySelectorAll('.srow').forEach(function (row) {
+                    var text = row.querySelector('.srow__t');
+                    var found = !findText || (text && text.textContent.toLowerCase().indexOf(findText) !== -1);
+                    row.hidden = !found;
+                    if (found) {
+                        count++;
+                        totalcount++;
+                    }
+                    if (text) {
+                        highlightText(found ? findText : '', text);
+                    }
+                });
+                var link = nav.querySelector('[data-forum-settings-group="' + group.dataset.group + '"]');
+                if (link) {
+                    link.hidden = count === 0;
+                }
+            });
+            if (!totalcount) {
+                root.querySelectorAll('.srow').forEach(function (node) { node.hidden = false; });
+                nav.querySelectorAll('a').forEach(function (link) { link.hidden = false; });
+            }
+            result.hidden = totalcount > 0;
+            if (!nav.querySelector('a[aria-current]:not([hidden])')) {
+                var first = nav.querySelector('a:not([hidden])');
+                if (first) {
+                    changeGroup(first.getAttribute('data-forum-settings-group'));
+                }
+            }
+        });
+    }
+
+    root.querySelectorAll('.srow').forEach(function (row) {
+        var title = row.querySelector('.srow__t > b');
+        var desc = row.querySelector('.srow__t > small');
+        if (!title || !desc) {
+            return;
+        }
+        row.querySelectorAll('.srow__f input, .srow__f select, .srow__f textarea').forEach(function (field) {
+            field.setAttribute('aria-labelledby', title.id);
+            field.setAttribute('aria-describedby', desc.id);
+        });
+    });
+
+    changeGroup('view');
+
+    var picker = document.getElementById('forum_theme_header_picker');
+    var hex = document.getElementById('forum_theme_header_hex');
+    var preview = document.getElementById('forum_theme_header_preview');
+
+    function syncColor(color) {
+        color = (color || '').toLowerCase();
+        if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(color)) {
+            return;
+        }
+        if (color.length === 4) {
+            color = '#' + color[1] + color[1] + color[2] + color[2] + color[3] + color[3];
+        }
+        if (picker) {
+            picker.value = color;
+        }
+        if (hex) {
+            hex.value = color;
+        }
+        if (preview) {
+            preview.style.background = color;
+        }
+    }
+
+    if (picker) {
+        picker.addEventListener('input', function () { syncColor(this.value); });
+        picker.addEventListener('change', function () { syncColor(this.value); });
+    }
+    if (hex) {
+        hex.addEventListener('input', function () { syncColor(this.value); });
+        hex.addEventListener('change', function () { syncColor(this.value); });
+    }
+    root.addEventListener('click', function (event) {
+        var swatch = event.target.closest('.forum-theme-swatch');
+        if (swatch) {
+            syncColor(swatch.getAttribute('data-color'));
+        }
+    });
+})();
+</script>
 
