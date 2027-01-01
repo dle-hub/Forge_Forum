@@ -150,10 +150,19 @@ if ($editor_type == "froala") {
         var dle_login_hash = '{$dle_login_hash}';
     }
 
-    // media_upload override
+    // media_upload override (DLE 22 native DLEdialog uyumlu)
     window.media_upload = function(area, author, news_id, wysiwyg) {
         var n = area + author + news_id + wysiwyg;
-        if (jQuery("#mediaupload").hasClass("ui-dialog-content") && window.media_upload_manager == n) {
+        if (typeof window.DLEdialog === "function") {
+            if (document.getElementById("mediaupload") && DLEdialog("#mediaupload", "instance") && window.media_upload_manager == n) {
+                DLEdialog("#mediaupload", "open");
+                if (typeof check_all === "function") { check_all(); }
+                return false;
+            }
+            if (document.getElementById("mediaupload") && DLEdialog("#mediaupload", "instance")) {
+                DLEdialog("#mediaupload", "destroy");
+            }
+        } else if (jQuery("#mediaupload").hasClass("ui-dialog-content") && window.media_upload_manager == n) {
             jQuery("#mediaupload").dialog("open");
             if (typeof check_all === "function") { check_all(); }
             return false;
@@ -176,33 +185,45 @@ if ($editor_type == "froala") {
             var w_height = 600 * getBaseSizeFunc();
             if (w_width > 0.95 * jQuery(window).width()) { w_width = 0.95 * jQuery(window).width(); }
             if (w_height > 0.95 * jQuery(window).height()) { w_height = 0.95 * jQuery(window).height(); }
-            jQuery("#mediaupload").dialog({
+            var dlgOpts = {
                 autoOpen: true,
                 width: w_width,
                 height: w_height,
                 resizable: false,
                 dialogClass: "modalfixed dle-popup-mediaupload",
                 classes: { "ui-dialog": "modalfixed dle-popup-mediaupload" },
-                open: function(e, t) {
-                    jQuery(".dle-popup-mediaupload").append(jQuery("#mediaupload-buttonpane").html());
-                    jQuery("#mediaupload-buttonpane").remove();
+                open: function() {
+                    var pane = jQuery("#mediaupload-buttonpane");
+                    if (pane.length) {
+                        jQuery(".dle-popup-mediaupload").append(pane.html());
+                        pane.remove();
+                    }
                 },
-                dragStart: function(e, t) {
+                dragStart: function() {
                     jQuery("#mediaupload").css("opacity", "0");
                     jQuery(".mediaupload-insert-params").css("opacity", "0");
                     jQuery(".modalfixed").css("opacity", "0.8");
                 },
-                dragStop: function(e, t) {
+                dragStop: function() {
                     jQuery("#mediaupload").css("opacity", "1");
                     jQuery(".mediaupload-insert-params").css("opacity", "1");
                     jQuery(".modalfixed").css("opacity", "1");
                 }
-            });
-            window.media_upload_manager = n;
-            if (jQuery(window).width() > 830 && jQuery(window).height() > 530) {
-                jQuery(".modalfixed.ui-dialog").css({ position: "fixed" });
-                jQuery("#mediaupload").dialog("option", "position", { my: "center", at: "center", of: window });
+            };
+            if (typeof window.DLEdialog === "function") {
+                DLEdialog("#mediaupload", dlgOpts);
+                if (jQuery(window).width() > 830 && jQuery(window).height() > 530) {
+                    jQuery(".modalfixed.dle-dialog, .modalfixed.ui-dialog").css({ position: "fixed" });
+                    DLEdialog("#mediaupload", "option", "position", { my: "center", at: "center", of: window });
+                }
+            } else {
+                jQuery("#mediaupload").dialog(dlgOpts);
+                if (jQuery(window).width() > 830 && jQuery(window).height() > 530) {
+                    jQuery(".modalfixed.ui-dialog").css({ position: "fixed" });
+                    jQuery("#mediaupload").dialog("option", "position", { my: "center", at: "center", of: window });
+                }
             }
+            window.media_upload_manager = n;
         }, "html");
         return false;
     };
@@ -580,10 +601,19 @@ JS;
         var dle_login_hash = '{$dle_login_hash}';
     }
 
-    // media_upload override
+    // media_upload override (DLE 22 native DLEdialog uyumlu)
     window.media_upload = function(area, author, news_id, wysiwyg) {
         var n = area + author + news_id + wysiwyg;
-        if (jQuery("#mediaupload").hasClass("ui-dialog-content") && window.media_upload_manager == n) {
+        if (typeof window.DLEdialog === "function") {
+            if (document.getElementById("mediaupload") && DLEdialog("#mediaupload", "instance") && window.media_upload_manager == n) {
+                DLEdialog("#mediaupload", "open");
+                if (typeof check_all === "function") { check_all(); }
+                return false;
+            }
+            if (document.getElementById("mediaupload") && DLEdialog("#mediaupload", "instance")) {
+                DLEdialog("#mediaupload", "destroy");
+            }
+        } else if (jQuery("#mediaupload").hasClass("ui-dialog-content") && window.media_upload_manager == n) {
             jQuery("#mediaupload").dialog("open");
             if (typeof check_all === "function") { check_all(); }
             return false;
@@ -606,33 +636,45 @@ JS;
             var w_height = 600 * getBaseSizeFunc();
             if (w_width > 0.95 * jQuery(window).width()) { w_width = 0.95 * jQuery(window).width(); }
             if (w_height > 0.95 * jQuery(window).height()) { w_height = 0.95 * jQuery(window).height(); }
-            jQuery("#mediaupload").dialog({
+            var dlgOpts = {
                 autoOpen: true,
                 width: w_width,
                 height: w_height,
                 resizable: false,
                 dialogClass: "modalfixed dle-popup-mediaupload",
                 classes: { "ui-dialog": "modalfixed dle-popup-mediaupload" },
-                open: function(e, t) {
-                    jQuery(".dle-popup-mediaupload").append(jQuery("#mediaupload-buttonpane").html());
-                    jQuery("#mediaupload-buttonpane").remove();
+                open: function() {
+                    var pane = jQuery("#mediaupload-buttonpane");
+                    if (pane.length) {
+                        jQuery(".dle-popup-mediaupload").append(pane.html());
+                        pane.remove();
+                    }
                 },
-                dragStart: function(e, t) {
+                dragStart: function() {
                     jQuery("#mediaupload").css("opacity", "0");
                     jQuery(".mediaupload-insert-params").css("opacity", "0");
                     jQuery(".modalfixed").css("opacity", "0.8");
                 },
-                dragStop: function(e, t) {
+                dragStop: function() {
                     jQuery("#mediaupload").css("opacity", "1");
                     jQuery(".mediaupload-insert-params").css("opacity", "1");
                     jQuery(".modalfixed").css("opacity", "1");
                 }
-            });
-            window.media_upload_manager = n;
-            if (jQuery(window).width() > 830 && jQuery(window).height() > 530) {
-                jQuery(".modalfixed.ui-dialog").css({ position: "fixed" });
-                jQuery("#mediaupload").dialog("option", "position", { my: "center", at: "center", of: window });
+            };
+            if (typeof window.DLEdialog === "function") {
+                DLEdialog("#mediaupload", dlgOpts);
+                if (jQuery(window).width() > 830 && jQuery(window).height() > 530) {
+                    jQuery(".modalfixed.dle-dialog, .modalfixed.ui-dialog").css({ position: "fixed" });
+                    DLEdialog("#mediaupload", "option", "position", { my: "center", at: "center", of: window });
+                }
+            } else {
+                jQuery("#mediaupload").dialog(dlgOpts);
+                if (jQuery(window).width() > 830 && jQuery(window).height() > 530) {
+                    jQuery(".modalfixed.ui-dialog").css({ position: "fixed" });
+                    jQuery("#mediaupload").dialog("option", "position", { my: "center", at: "center", of: window });
+                }
             }
+            window.media_upload_manager = n;
         }, "html");
         return false;
     };

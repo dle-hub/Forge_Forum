@@ -684,7 +684,7 @@ HTML;
 	</div>
 	<div class="mediaupload-footer ui-dialog-buttonpane ui-widget-content ui-helper-clearfix">
 		<div class="ui-dialog-buttonset">
-		<button type="button" class="ui-button" onclick="$('#mediaupload').dialog('close'); return false;">{$lang['p_cancel']}</button>
+		<button type="button" class="ui-button" onclick="forumCloseMediaUpload(); return false;">{$lang['p_cancel']}</button>
 		<button id='mediaupload-insert' type="button" onclick="media_insert_selected(); return false;" class="ui-button bg-teal" style="display:none;">{$lang['images_all_insert']}</button>
 		<button id='mediaupload-delete' type="button" onclick="media_delete_selected(); return false;" class="ui-button" style="display:none;">{$lang['images_del']}</button>
 		</div>
@@ -898,7 +898,7 @@ function loadmediauploader() {
 			remember: true,
 			active: 'list'
 		},
-		multipart_params: {"subaction" : "upload", "news_id" : "{$news_id}", "area" : "{$area}", "author" : {$author_js}, "user_hash" : dle_login_hash},
+		multipart_params: {"subaction" : "upload", "news_id" : "{$news_id}", "area" : "{$area}", "author" : {$author_js}, "user_hash" : "{$dle_login_hash}"},
 		ready: function(event, args) {
 			{$im_show}
 		},
@@ -1320,6 +1320,16 @@ function buildimage( image, hidpi_name ) {
 	return content;
 }
 
+function forumCloseMediaUpload() {
+	if (typeof window.DLEdialog === 'function' && document.getElementById('mediaupload') && DLEdialog('#mediaupload', 'instance')) {
+		DLEdialog('#mediaupload', 'close');
+		return;
+	}
+	if (typeof jQuery !== 'undefined' && jQuery('#mediaupload').hasClass('ui-dialog-content')) {
+		jQuery('#mediaupload').dialog('close');
+	}
+}
+
 function insertcontent( content ) {
 	var allways_bbimages = '{$config['bbimages_in_wysiwyg']}';
 	
@@ -1327,7 +1337,7 @@ function insertcontent( content ) {
 	var froalaTextarea = jQuery('textarea#forum-editor');
 	if (froalaTextarea.length && typeof froalaTextarea.froalaEditor === 'function' && froalaTextarea.data('froala.editor')) {
 		froalaTextarea.froalaEditor('html.insert', content);
-		jQuery('#mediaupload').dialog('close');
+		forumCloseMediaUpload();
 		return false;
 	}
 	
@@ -1371,7 +1381,7 @@ function insertcontent( content ) {
 		}
 	}
 
-	jQuery('#mediaupload').dialog('close');
+	forumCloseMediaUpload();
 	return false;
 }
 
