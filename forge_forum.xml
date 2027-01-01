@@ -689,7 +689,10 @@ if (is_file(ENGINE_DIR . '/modules/forum/email_helpers.php')) {
     }
     unset($__ff_em, $__ff_em2);
 }
-if (is_file(ENGINE_DIR . '/cache/system/forum_settings.php')) { @unlink(ENGINE_DIR . '/cache/system/forum_settings.php'); }
+foreach (array(ENGINE_DIR . '/cache/system/forum_settings.json', ENGINE_DIR . '/cache/system/forum_settings.php') as $__ff_scf) {
+    if (is_file($__ff_scf)) { @unlink($__ff_scf); }
+}
+unset($__ff_scf);
 // Yerelleştirilmiş başlangıç verileri (rütbeler + yönetim bölümü)
 $__ff_lang = strtolower((string) (isset($config['langs']) ? $config['langs'] : 'Turkish'));
 $__ff_rank_sets = array(
@@ -808,7 +811,10 @@ if (is_file(ENGINE_DIR . '/modules/forum/email_helpers.php')) {
     }
     unset($__ff_em, $__ff_em2);
 }
-if (is_file(ENGINE_DIR . '/cache/system/forum_settings.php')) { @unlink(ENGINE_DIR . '/cache/system/forum_settings.php'); }
+foreach (array(ENGINE_DIR . '/cache/system/forum_settings.json', ENGINE_DIR . '/cache/system/forum_settings.php') as $__ff_scf) {
+    if (is_file($__ff_scf)) { @unlink($__ff_scf); }
+}
+unset($__ff_scf);
 // Eski kurulumlardaki sabit Türkçe rütbe/bölüm adlarını seçili dile taşı.
 // Yalnızca değiştirilmemiş varsayılan kayıtlar güncellenir; özelleştirmeler korunur.
 $__ff_lang = strtolower((string) (isset($config['langs']) ? $config['langs'] : 'Turkish'));
@@ -934,7 +940,7 @@ foreach ($__ff_cleanup_globs as $__ff_pat) {
         if (is_file($__ff_lock)) { @unlink($__ff_lock); }
     }
 }
-foreach (array(ENGINE_DIR . '/cache/system/forum_settings.php', ENGINE_DIR . '/cache/system/forum_update_check.json') as $__ff_cf) {
+foreach (array(ENGINE_DIR . '/cache/system/forum_settings.json', ENGINE_DIR . '/cache/system/forum_settings.php', ENGINE_DIR . '/cache/system/forum_update_check.json') as $__ff_cf) {
     if (is_file($__ff_cf)) { @unlink($__ff_cf); }
 }
 unset($__ff_cleanup_globs, $__ff_pat, $__ff_lock, $__ff_cf);]]></phpdelete>

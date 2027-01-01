@@ -179,13 +179,49 @@ if ($subaction == 'edit' && $poll_id > 0) {
         }
 
         $question = $db->safesql(trim((string) ($_POST['poll_question'] ?? '')));
-        $options_raw = trim((string) ($_POST['poll_options'] ?? ''));
-        $lines = preg_split('/\r\n|\r|\n/', $options_raw);
-        $lines = array_values(array_filter(array_map('trim', $lines), function ($v) {
+
+        // Mevcut seçenekleri ID bazlı topla (oylar sıraya göre kaymaz)
+        $existing_by_id = [];
+        $db->query(
+            "SELECT id, text, votes FROM " . PREFIX . "_forum_poll_options
+             WHERE poll_id='{$poll_id}' ORDER BY posi ASC, id ASC",
+        );
+        while ($o = $db->get_row()) {
+            $existing_by_id[intval($o['id'])] = $o;
+        }
+
+        $has_id_inputs = isset($_POST['poll_opt_existing']) && is_array($_POST['poll_opt_existing']);
+        $new_lines_raw = $has_id_inputs
+            ? trim((string) ($_POST['poll_options_new'] ?? ''))
+            : trim((string) ($_POST['poll_options'] ?? ''));
+        $new_lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $new_lines_raw)), function ($v) {
             return $v !== '';
         }));
 
-        if ($question === '' || count($lines) < 2) {
+        $kept_updates = [];
+        $delete_ids = [];
+        $total_after = 0;
+
+        if ($has_id_inputs) {
+            foreach ($existing_by_id as $oid => $erow) {
+                $val = isset($_POST['poll_opt_existing'][$oid]) ? trim((string) $_POST['poll_opt_existing'][$oid]) : '';
+                if ($val !== '') {
+                    $kept_updates[$oid] = $val;
+                    $total_after++;
+                } elseif (intval($erow['votes']) === 0) {
+                    $delete_ids[] = $oid;
+                } else {
+                    // Oy almış seçenek boş bırakılsa bile oylarını kaybetmemek/kaydırmamak için korunur
+                    $kept_updates[$oid] = stripslashes((string) $erow['text']);
+                    $total_after++;
+                }
+            }
+            $total_after += count($new_lines);
+        } else {
+            $total_after = count($new_lines);
+        }
+
+        if ($question === '' || $total_after < 2) {
             msg("error", $lang['forum_error_title'], $lang['forum_poll_edit_required'], "?mod=forum&action=polls&subaction=edit&poll_id={$poll_id}");
             return;
         }
@@ -194,8 +230,8 @@ if ($subaction == 'edit' && $poll_id > 0) {
         $max_choices = max(1, intval($_POST['poll_max_choices'] ?? 1));
         if (!$multiple) {
             $max_choices = 1;
-        } elseif ($max_choices > count($lines)) {
-            $max_choices = count($lines);
+        } elseif ($max_choices > $total_after) {
+            $max_choices = $total_after;
         }
         $is_closed = isset($_POST['poll_closed']) ? 1 : 0;
 
@@ -218,45 +254,63 @@ if ($subaction == 'edit' && $poll_id > 0) {
              WHERE id='{$poll_id}'",
         );
 
-        // Mevcut seçenekleri önce topla (döngü içinde INSERT query_id'yi ezmesin)
-        $existing = [];
-        $db->query(
-            "SELECT id, votes FROM " . PREFIX . "_forum_poll_options
-             WHERE poll_id='{$poll_id}' ORDER BY posi ASC, id ASC",
-        );
-        while ($o = $db->get_row()) {
-            $existing[] = $o;
-        }
-
-        foreach ($lines as $i => $text) {
-            $safe_text = $db->safesql($text);
-            if (isset($existing[$i])) {
-                $oid = intval($existing[$i]['id']);
+        if ($has_id_inputs) {
+            foreach ($delete_ids as $did) {
+                $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id='{$poll_id}' AND option_id='{$did}'");
+                $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id='{$did}' AND poll_id='{$poll_id}'");
+            }
+            $posi = 0;
+            foreach ($kept_updates as $oid => $text) {
+                $safe_text = $db->safesql($text);
                 $db->query(
                     "UPDATE " . PREFIX . "_forum_poll_options
-                     SET text='{$safe_text}', posi='{$i}' WHERE id='{$oid}'",
+                     SET text='{$safe_text}', posi='{$posi}' WHERE id='{$oid}' AND poll_id='{$poll_id}'",
                 );
-            } else {
+                $posi++;
+            }
+            foreach ($new_lines as $text) {
+                $safe_text = $db->safesql($text);
                 $db->query(
                     "INSERT INTO " . PREFIX . "_forum_poll_options (poll_id, text, votes, posi)
-                     VALUES ('{$poll_id}', '{$safe_text}', '0', '{$i}')",
+                     VALUES ('{$poll_id}', '{$safe_text}', '0', '{$posi}')",
                 );
+                $posi++;
             }
-        }
-
-        // Fazla seçenekler: yalnızca oy almamış olanlar silinir
-        for ($i = count($lines); $i < count($existing); $i++) {
-            $oid = intval($existing[$i]['id']);
-            if (intval($existing[$i]['votes']) === 0) {
-                $db->query(
-                    "DELETE FROM " . PREFIX . "_forum_poll_votes
-                     WHERE poll_id='{$poll_id}' AND option_id='{$oid}'",
-                );
-                $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id='{$oid}'");
-            } else {
-                $db->query(
-                    "UPDATE " . PREFIX . "_forum_poll_options SET posi='{$i}' WHERE id='{$oid}'",
-                );
+        } else {
+            // Geriye dönük düz metin gönderimi: önce tam metin eşleşmesiyle ID ve oyları koru
+            $matched_ids = [];
+            $posi = 0;
+            foreach ($new_lines as $text) {
+                $norm = function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+                $found_id = 0;
+                foreach ($existing_by_id as $oid => $erow) {
+                    if (isset($matched_ids[$oid])) continue;
+                    $enorm = function_exists('mb_strtolower')
+                        ? mb_strtolower(trim(stripslashes((string) $erow['text'])), 'UTF-8')
+                        : strtolower(trim(stripslashes((string) $erow['text'])));
+                    if ($enorm === $norm) {
+                        $found_id = $oid;
+                        break;
+                    }
+                }
+                $safe_text = $db->safesql($text);
+                if ($found_id > 0) {
+                    $matched_ids[$found_id] = true;
+                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET text='{$safe_text}', posi='{$posi}' WHERE id='{$found_id}' AND poll_id='{$poll_id}'");
+                } else {
+                    $db->query("INSERT INTO " . PREFIX . "_forum_poll_options (poll_id, text, votes, posi) VALUES ('{$poll_id}', '{$safe_text}', '0', '{$posi}')");
+                }
+                $posi++;
+            }
+            foreach ($existing_by_id as $oid => $erow) {
+                if (isset($matched_ids[$oid])) continue;
+                if (intval($erow['votes']) === 0) {
+                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id='{$poll_id}' AND option_id='{$oid}'");
+                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id='{$oid}' AND poll_id='{$poll_id}'");
+                } else {
+                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET posi='{$posi}' WHERE id='{$oid}' AND poll_id='{$poll_id}'");
+                    $posi++;
+                }
             }
         }
 
@@ -275,18 +329,17 @@ if ($subaction == 'edit' && $poll_id > 0) {
         return;
     }
 
-    $option_lines = [];
+    $existing_opts = [];
     $db->query(
-        "SELECT text FROM " . PREFIX . "_forum_poll_options
+        "SELECT id, text, votes FROM " . PREFIX . "_forum_poll_options
          WHERE poll_id='{$poll_id}' ORDER BY posi ASC, id ASC",
     );
     while ($o = $db->get_row()) {
-        $option_lines[] = stripslashes($o['text']);
+        $existing_opts[] = $o;
     }
 
     $end_value = !empty($poll['end_date']) ? substr($poll['end_date'], 0, 10) : '';
     $question_val = htmlspecialchars($poll['question'], ENT_QUOTES, 'UTF-8');
-    $options_val = htmlspecialchars(implode("\n", $option_lines), ENT_QUOTES, 'UTF-8');
     $topic_lbl = $poll['topic_title']
         ? htmlspecialchars($poll['topic_title'], ENT_QUOTES, 'UTF-8')
         : '';
@@ -313,7 +366,17 @@ if ($subaction == 'edit' && $poll_id > 0) {
       <div class="form-group">
         <label class="control-label col-sm-2"><?php echo $lang['forum_poll_th_opts']; ?></label>
         <div class="col-sm-10">
-          <textarea name="poll_options" rows="6" class="form-control" required><?php echo $options_val; ?></textarea>
+          <?php foreach ($existing_opts as $eo):
+              $eoid = intval($eo['id']);
+              $eovotes = intval($eo['votes']);
+              $eotext = htmlspecialchars(stripslashes((string) $eo['text']), ENT_QUOTES, 'UTF-8');
+          ?>
+          <div class="input-group" style="margin-bottom:6px;display:flex;align-items:center;gap:8px;">
+            <input type="text" name="poll_opt_existing[<?php echo $eoid; ?>]" class="form-control" maxlength="255" value="<?php echo $eotext; ?>"<?php echo $eovotes > 0 ? ' required' : ''; ?>>
+            <span class="label <?php echo $eovotes > 0 ? 'label-primary' : 'label-default'; ?>" style="white-space:nowrap;">#<?php echo $eoid; ?> · <?php echo $eovotes; ?> <?php echo $lang['forum_poll_th_votes']; ?></span>
+          </div>
+          <?php endforeach; ?>
+          <textarea name="poll_options_new" rows="3" class="form-control" placeholder="+"></textarea>
           <span class="help-block text-muted text-size-small"><?php echo $lang['forum_poll_options_hint']; ?></span>
         </div>
       </div>

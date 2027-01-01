@@ -332,16 +332,20 @@ if (!function_exists("forum_get_settings")) {
 
 if (!function_exists("forum_clear_settings_cache")) {
     /**
-     * Forum ayar önbelleğini temizler.
+     * Forum ayar önbelleğini temizler (DLE 22 .json + eski .php uyumu).
      */
     function forum_clear_settings_cache()
     {
-        $cache_file = ENGINE_DIR . "/cache/system/forum_settings.php";
-        if (is_file($cache_file)) {
-            @unlink($cache_file);
-        }
-        if (function_exists("opcache_invalidate") && is_file($cache_file)) {
-            @opcache_invalidate($cache_file, true);
+        foreach ([
+            ENGINE_DIR . "/cache/system/forum_settings.json",
+            ENGINE_DIR . "/cache/system/forum_settings.php",
+        ] as $cache_file) {
+            if (is_file($cache_file)) {
+                @unlink($cache_file);
+            }
+            if (substr($cache_file, -4) === ".php" && function_exists("opcache_invalidate")) {
+                @opcache_invalidate($cache_file, true);
+            }
         }
     }
 }

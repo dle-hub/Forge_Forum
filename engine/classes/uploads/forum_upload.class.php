@@ -178,10 +178,12 @@ class ForumUploadFileViaURL {
 			$this->from = $this->remote->load($imageurl, $limit_bytes);
 		} catch (\Throwable $e) {
 			$this->remote = null;
+			$this->error_code = trim((string) $e->getMessage()) ?: 'Remote image download failed';
 			return '';
 		}
 
 		if ( !$this->from || !is_file($this->from) ) {
+			$this->error_code = 'Remote image download failed';
 			return '';
 		}
 
@@ -196,6 +198,7 @@ class ForumUploadFileViaURL {
 			}
 			unset($image);
 		} else {
+			$this->error_code = trim((string) $image->error) ?: 'Invalid image file';
 			unset($image);
 			$this->from = '';
 			$this->remote = null;
@@ -659,7 +662,12 @@ class ForumFileUploader {
 			return $this->msg_error( $lang['upload_error_3'] );
         }
 
-		$filename = $this->check_filename( $this->file->getFileName() );
+		$raw_name = $this->file->getFileName();
+		if ( !empty($this->file->error_code) ) {
+			return $this->msg_error( (string) $this->file->error_code );
+		}
+
+		$filename = $this->check_filename( $raw_name );
 
 		if ( !$filename ){
 			return $this->msg_error( $lang['upload_error_4'] );

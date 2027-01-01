@@ -202,28 +202,46 @@ if (isset($_POST["save_topic"]) && $id > 0) {
                 is_closed = '{$poll_is_closed}'
                 WHERE id = '{$poll_id}'");
 
-            // Mevcut oyları koruyarak seçenekleri güncelle
+            // Mevcut oyları ID/metin bazlı koruyarak seçenekleri güncelle (ortadan silmede oylar kaymaz)
             $existing_options = [];
-            $db->query("SELECT id, votes FROM " . PREFIX . "_forum_poll_options WHERE poll_id = '{$poll_id}' ORDER BY posi ASC, id ASC");
+            $db->query("SELECT id, text, votes FROM " . PREFIX . "_forum_poll_options WHERE poll_id = '{$poll_id}' ORDER BY posi ASC, id ASC");
             while ($eo = $db->get_row()) {
-                $existing_options[] = $eo;
+                $existing_options[intval($eo['id'])] = $eo;
             }
             $options_arr = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $poll_options_str)), 'strlen'));
-            foreach ($options_arr as $posi => $opt) {
+            $matched_ids = [];
+            $posi = 0;
+            foreach ($options_arr as $opt) {
+                $norm = function_exists('mb_strtolower') ? mb_strtolower($opt, 'UTF-8') : strtolower($opt);
+                $found_id = 0;
+                foreach ($existing_options as $oid => $eo) {
+                    if (isset($matched_ids[$oid])) continue;
+                    $enorm = function_exists('mb_strtolower')
+                        ? mb_strtolower(trim(stripslashes((string) $eo['text'])), 'UTF-8')
+                        : strtolower(trim(stripslashes((string) $eo['text'])));
+                    if ($enorm === $norm) {
+                        $found_id = $oid;
+                        break;
+                    }
+                }
                 $safe_opt = $db->safesql($opt);
-                if (isset($existing_options[$posi])) {
-                    $oid = intval($existing_options[$posi]['id']);
-                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET text = '{$safe_opt}', posi = '{$posi}' WHERE id = '{$oid}'");
+                if ($found_id > 0) {
+                    $matched_ids[$found_id] = true;
+                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET text = '{$safe_opt}', posi = '{$posi}' WHERE id = '{$found_id}' AND poll_id = '{$poll_id}'");
                 } else {
                     $db->query("INSERT INTO " . PREFIX . "_forum_poll_options (poll_id, text, votes, posi)
                                 VALUES ('{$poll_id}', '{$safe_opt}', 0, '{$posi}')");
                 }
+                $posi++;
             }
-            for ($i = count($options_arr); $i < count($existing_options); $i++) {
-                $oid = intval($existing_options[$i]['id']);
-                if (intval($existing_options[$i]['votes']) === 0) {
+            foreach ($existing_options as $oid => $eo) {
+                if (isset($matched_ids[$oid])) continue;
+                if (intval($eo['votes']) === 0) {
                     $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id = '{$poll_id}' AND option_id = '{$oid}'");
-                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id = '{$oid}'");
+                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id = '{$oid}' AND poll_id = '{$poll_id}'");
+                } else {
+                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET posi = '{$posi}' WHERE id = '{$oid}' AND poll_id = '{$poll_id}'");
+                    $posi++;
                 }
             }
         } else {
