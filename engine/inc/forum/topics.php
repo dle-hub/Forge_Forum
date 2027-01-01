@@ -324,16 +324,9 @@ if ($subaction == "edit" && $id > 0) {
     $js_array[] = "public/fileuploader/plupload/plupload.full.min.js";
     $js_array[] = "public/fileuploader/plupload/i18n/{$lang['language_code']}.js";
 
-    if($lang['direction'] == 'rtl') $rtl_prefix ='_rtl'; else $rtl_prefix = '';
-    $css_array[] = "public/fileuploader/fileuploader{$rtl_prefix}.css";
+    $css_array[] = "public/fileuploader/fileuploader.css";
 
-    // access sütununu güvenli bir şekilde ekleyelim
-    $db->query("SHOW COLUMNS FROM " . PREFIX . "_forum_topics LIKE 'access'");
-    if (!$db->num_rows()) {
-        $db->query("ALTER TABLE " . PREFIX . "_forum_topics ADD COLUMN access VARCHAR(255) NOT NULL DEFAULT ''");
-    }
-
-    $topic = $db->super_query("SELECT t.*, u.name as author_name FROM " . PREFIX . "_forum_topics t LEFT JOIN " . PREFIX . "_users u ON u.user_id=t.user_id WHERE t.id='{$id}'");
+    $topic = $db->super_query("SELECT t.*, u.name as author_name FROM " . PREFIX . "_forum_topics t LEFT JOIN " . USERPREFIX . "_users u ON u.user_id=t.user_id WHERE t.id='{$id}'");
     if (!$topic["id"]) {
         msg("error", $lang['forum_error_title'], $lang['forum_topic_not_found']);
         return;
@@ -489,6 +482,7 @@ if ($subaction == "edit" && $id > 0) {
                         if (!isset($lang["bb_t_up"])) $lang["bb_t_up"] = $lang["forum_bb_up"];
                         if (!isset($lang["i_quote"])) $lang["i_quote"] = $lang["forum_bb_quote"];
                         $f_editor_id = "forum-editor";
+                        $f_editor_news_id = intval($first_post["id"] ?? 0);
                         $f_editor_height = 350;
                         $f_editor_mode = "full";
                         $f_editor_context = "topic";

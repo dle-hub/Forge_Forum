@@ -752,9 +752,9 @@ function initmediauploadpopup() {
 		return false;
 	});
 
-	if (typeof $.fn.plupload !== "function" ) {
+	if (typeof DLEuploader !== "function" && typeof $.fn.plupload !== "function") {
 		$.getCachedScript(dle_root + 'public/fileuploader/plupload/plupload.full.min.js?v={$config['cache_id']}').done(function() {
-			$.getCachedScript(dle_root + 'public/fileuploader/plupload/i18n/{$lang['language_code']}.js?v={$config['cache_id']}').done(function() {
+			$.getCachedScript(dle_root + 'public/fileuploader/plupload/i18n/{$lang['language_code']}.js?v={$config['cache_id']}').always(function() {
 				loadmediauploader();
 			});
 		});
@@ -823,8 +823,8 @@ function SaveUploadOptions(el) {
 };
 
 function LoadDLEFont() {
-	var cssHref = dle_root + 'public/fileuploader/fileuploader{$rtl_prefix}.css?v={$config['cache_id']}';
-	if (!$('link[href*="fileuploader{$rtl_prefix}.css"]').length) {
+	var cssHref = dle_root + 'public/fileuploader/fileuploader.css?v={$config['cache_id']}';
+	if (!$('link[href*="fileuploader.css"]').length) {
 		$('head').append('<link rel="stylesheet" type="text/css" href="' + cssHref + '">');
 	}
 	const elem = document.createElement('i');
@@ -869,8 +869,18 @@ function forum_sync_upload_params(uploader) {
 	}
 }
 
+function forumUploaderExec(method, arg1, arg2) {
+	var el = document.querySelector('#file-uploader');
+	if (!el) return;
+	if (typeof DLEuploader === 'function') {
+		DLEuploader(el, method, arg1, arg2);
+	} else if (typeof jQuery !== 'undefined' && typeof jQuery.fn.plupload === 'function') {
+		jQuery(el).plupload(method, arg1, arg2);
+	}
+}
+
 function loadmediauploader() {
-	$("#file-uploader").plupload({
+	var uploaderOpts = {
 		runtimes: 'html5',
 		url: dle_root + "index.php?controller=ajax&mod=forum_upload",
 		file_data_name: "qqfile",
@@ -923,9 +933,9 @@ function loadmediauploader() {
 			});
 
 			if (count_errors) {
-				$('#file-uploader').plupload('notify', 'error', "{$lang['error_max_queue']}");
+				forumUploaderExec('notify', 'error', "{$lang['error_max_queue']}");
 			}
-			$('#file-uploader').plupload('refresh');
+			forumUploaderExec('refresh');
 		},
 		removed: function(event, args) {
 			if (args.up.files.length) {
@@ -933,7 +943,7 @@ function loadmediauploader() {
 			} else {
 				$('.plupload_container').removeClass('plupload_files_selected');
 			}
-			$('#file-uploader').plupload('refresh');
+			forumUploaderExec('refresh');
 		},
 		uploaded: function(event, args) {
 			var response = '';
@@ -952,29 +962,29 @@ function loadmediauploader() {
 					returnbox = returnbox.replace(/&amp;/g, "&");
 
 					if (response.remote_error) {
-						$('#file-uploader').plupload('notify', 'info', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['remote_error']}<br>" + escapeHtml(response.remote_error) + "</span><br>{$lang['remote_error_1']}");
+						forumUploaderExec('notify', 'info', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['remote_error']}<br>" + escapeHtml(response.remote_error) + "</span><br>{$lang['remote_error_1']}");
 					}
 					if (response.tinypng_error) {
-						$('#file-uploader').plupload('notify', 'info', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['tinyapi_error']}<br>" + escapeHtml(response.tinypng_error) + "</span>");
+						forumUploaderExec('notify', 'info', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['tinyapi_error']}<br>" + escapeHtml(response.tinypng_error) + "</span>");
 					}
 
 					$('#cont1').append(returnbox);
 					setTimeout(function() { $('#' + file.id).fadeOut("slow"); }, 500);
 					totaluploaded++;
 				} else if (response.error) {
-					$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + escapeHtml(response.error) + "</span>");
+					forumUploaderExec('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + escapeHtml(response.error) + "</span>");
 				} else {
 					args.result.response = escapeHtml(args.result.response);
-					$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + args.result.response + "</span>");
+					forumUploaderExec('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + args.result.response + "</span>");
 				}
 			} else {
-				$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">HTTP: " + status + "</span>");
+				forumUploaderExec('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">HTTP: " + status + "</span>");
 			}
 		},
 		complete: function() {
 			$('.plupload_container').removeClass('plupload_files_selected');
-			$('#file-uploader').plupload('refresh');
-			$('#file-uploader').plupload('clearQueue');
+			forumUploaderExec('refresh');
+			forumUploaderExec('clearQueue');
 			if (totaluploaded) {
 				if (typeof $.fn.tooltip === "function") {
 					$('[rel=tooltip]').tooltip({ container: 'body' });
@@ -982,8 +992,25 @@ function loadmediauploader() {
 				tabClick(0);
 				totaluploaded = 0;
 			}
+		},
+		error: function(event, args) {
+			if (args && args.error && args.error.response) {
+				var response = '';
+				try { response = JSON.parse(args.error.response); } catch (e) {}
+				if (response && response.error && args.error.file) {
+					forumUploaderExec('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(args.error.file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + escapeHtml(response.error) + "</span>");
+				}
+			}
 		}
-	});
+	};
+
+	var el = document.querySelector("#file-uploader");
+	if (!el) return;
+	if (typeof DLEuploader === 'function') {
+		DLEuploader(el, uploaderOpts);
+	} else if (typeof jQuery !== 'undefined' && typeof jQuery.fn.plupload === 'function') {
+		jQuery(el).plupload(uploaderOpts);
+	}
 };
 
 function check_all( obj ) {
@@ -1404,7 +1431,7 @@ function upload_from_url( url ) {
 			}
 			tabClick(0);
 		} else {
-			if( data.error ) $('#'+error_id).html( '<span style="color:red;">' + data.error + '</span>' );
+			if( data.error ) $('#'+error_id).html( '<span style="color:red;">' + escapeHtml(data.error) + '</span>' );
 		}
 	}, "json");
 	return false;
