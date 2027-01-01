@@ -83,270 +83,138 @@ class ForumUploadFileViaFTP {
 	
 }
 
-class ForumUploadFileViaURL {  
+class ForumUploadFileViaURL {
 
 	private $from = "";
-	
+	private $file_name = "";
+	private $remote = null;
+
 	public $error_code = false;
 	public $force_replace = false;
 	public $md5 = null;
-	
+
 	function __construct() {
-		
+
 	}
-	
+
+	function __destruct() {
+		$this->remote = null;
+	}
+
     function saveFile($path, $filename, $auto_prefix = true, $force_prefix = false) {
 
 		$file_prefix = "";
-	
+
 		if ( ($auto_prefix AND DLEFiles::FileExists( $path.$filename ) ) OR $force_prefix ) {
-
 			$file_prefix = UniqIDReal()."_";
-
 		}
 
 		$filename = totranslit( $file_prefix.$filename );
 
-		if( !DLEFiles::$error ) {
-			
+		if( !DLEFiles::$error && $this->from !== '' && is_file($this->from) ) {
+
 			$stream = @fopen( $this->from , 'rb');
-			
+
 			if (is_resource($stream)) {
-				
 				DLEFiles::WriteStream( $path.$filename, $stream);
-				
 			} else {
-				
 				DLEFiles::$error = 'PHP Error: Unable to open the stream with uploaded file';
 				return false;
-			
 			}
-			
+
 			if (is_resource($stream)) {
 				fclose($stream);
 			}
-			
+
 			if( DLEFiles::$error ) return false;
 
 		} else return false;
 
+		$this->md5 = @md5_file($this->from);
+
         return $filename;
     }
 
-	/**
-	 * SSRF korumasi: URL host'unun ozel/ayrilmis (reserved) bir adrese
-	 * cozulup cozulmedigini denetler. DNS rebinding'e karsi host'u cozumler ve
-	 * donen tum IP'leri tek tek dogrular.
-	 *
-	 * @param array $url parse_url() ciktisi
-	 * @return bool true = engelli
-	 */
-	private function isForbiddenUrl( $url ) {
-
-		if ( !is_array($url) OR empty($url['host']) OR empty($url['scheme']) ) return true;
-
-		if ($url['scheme'] != 'http' AND $url['scheme'] != 'https') return true;
-
-		$host = strtolower( trim( $url['host'], "[]" ) );
-
-		if ( $host === '' ) return true;
-
-		if ( $host == 'localhost' ) return true;
-
-		// Sayisal / alternatif IP temsili (127.1, 0x7f000001, 2130706433, 0177.0.0.1 ...)
-		$literal = $this->hostToIp( $host );
-		if ( $literal !== null ) {
-			return $this->ipIsForbidden( $literal );
-		}
-
-		$ips = array();
-
-		$resolved = @gethostbynamel( $host );
-		if ( is_array($resolved) ) $ips = $resolved;
-
-		if ( !$ips ) {
-			$records = @dns_get_record( $host, DNS_AAAA );
-			if ( is_array($records) ) {
-				foreach ( $records as $rec ) {
-					if ( !empty($rec['ipv6']) ) $ips[] = $rec['ipv6'];
-				}
-			}
-		}
-
-		// Cozulemiyorsa guvenli tarafta kal
-		if ( !$ips ) return true;
-
-		foreach ( $ips as $ip ) {
-			if ( $this->ipIsForbidden( $ip ) ) return true;
-		}
-
-		return false;
-	}
-
-	/**
-	 * Ozel veya ayrilmis (loopback, link-local, CGNAT, vb.) IP adreslerini engeller.
-	 */
-	private function ipIsForbidden( $ip ) {
-
-		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) === false ) {
-			return true;
-		}
-
-		return false;
-	}
-
-	/**
-	 * Host metnini IPv4'e normalizer (inet_aton semantigi: 1-4 parca, ondalik/sekizlik/hex).
-	 * Gercek bir IP degilse null doner.
-	 */
-	private function hostToIp( $host ) {
-
-		if ( filter_var( $host, FILTER_VALIDATE_IP ) ) return $host;
-
-		if ( strpos( $host, '.' ) === false AND !preg_match('/^(0x[0-9a-f]+|\d+)$/i', $host) ) {
-			return null;
-		}
-
-		$parts = explode( '.', $host );
-		if ( count( $parts ) > 4 ) return null;
-
-		$nums = array();
-		foreach ( $parts as $p ) {
-			$p = trim( $p );
-			if ( $p === '' ) return null;
-			if ( preg_match( '/^0x[0-9a-f]+$/i', $p ) ) {
-				$n = hexdec( substr( $p, 2 ) );
-			} elseif ( strlen( $p ) > 1 AND $p[0] === '0' AND ctype_digit( $p ) ) {
-				$n = octdec( $p );
-			} elseif ( ctype_digit( $p ) ) {
-				$n = (int) $p;
-			} else {
-				return null;
-			}
-			$nums[] = $n;
-		}
-
-		$count = count( $nums );
-
-		if ( $count === 1 ) {
-			$val = $nums[0];
-		} elseif ( $count === 2 ) {
-			if ( $nums[0] > 255 OR $nums[1] > 16777215 ) return null;
-			$val = ( $nums[0] << 24 ) | $nums[1];
-		} elseif ( $count === 3 ) {
-			if ( $nums[0] > 255 OR $nums[1] > 255 OR $nums[2] > 65535 ) return null;
-			$val = ( $nums[0] << 24 ) | ( $nums[1] << 16 ) | $nums[2];
-		} else {
-			if ( $nums[0] > 255 OR $nums[1] > 255 OR $nums[2] > 255 OR $nums[3] > 255 ) return null;
-			$val = ( $nums[0] << 24 ) | ( $nums[1] << 16 ) | ( $nums[2] << 8 ) | $nums[3];
-		}
-
-		if ( $val < 0 OR $val > 4294967295 ) return null;
-
-		return long2ip( $val );
-	}
-
     function getFileName() {
-		
+		global $forum_cfg;
+
+		if ( $this->file_name !== '' ) return $this->file_name;
+
 		$img_extensions = array("gif", "jpg", "png", "jpeg", "webp", "bmp", "avif", "heic");
 
 		$imageurl = trim( strip_tags((string)($_POST['imageurl'] ?? '') ) );
 		$imageurl = str_replace(chr(0), '', $imageurl);
 		$imageurl = str_replace( "\\", "/", $imageurl );
-		
+
 		if(!$imageurl) return '';
-		
+
 		$url = @parse_url ( $imageurl );
-		
-        if (!is_array($url) OR !isset($url['host']) OR !$url['host'] OR !isset($url['scheme']) OR !$url['scheme']) {
+
+        if (!is_array($url) || empty($url['host']) || empty($url['scheme'])) {
             return '';
         }
 
-		if($url['scheme'] != 'http' AND $url['scheme'] != 'https') {
-
+		if($url['scheme'] !== 'http' && $url['scheme'] !== 'https') {
             return '';
 		}
 
-		if($url['host'] == 'localhost' OR $url['host'] == '127.0.0.1') {
-
+		if($url['host'] === 'localhost' || $url['host'] === '127.0.0.1') {
             return '';
 		}
 
 		$http_host = $_SERVER['HTTP_HOST'] ?? '';
-
 		if( $http_host && stripos ( $url['host'], $http_host ) !== false ) {
-
             return '';
-
 		}
 
-		// SSRF: ozel/ic ag adresleri ve sayisal/alternatif IP temsillerini engelle
-		if( $this->isForbiddenUrl( $url ) ) {
+		// SSRF + redirect + DNS rebinding + bellek DoS koruması: DLE 22 yerleşik RemoteFile kullan
+		$max_mb = max(1, intval($forum_cfg['max_attachment_mb'] ?? 5));
+		$limit_bytes = $max_mb * 1024 * 1024;
 
-            return '';
+		include_once(DLEPlugins::Check(ENGINE_DIR . '/classes/images/images.php'));
 
+		try {
+			$this->remote = new \DleImages\RemoteFile();
+			$this->from = $this->remote->load($imageurl, $limit_bytes);
+		} catch (\Throwable $e) {
+			$this->remote = null;
+			return '';
 		}
-		
+
+		if ( !$this->from || !is_file($this->from) ) {
+			return '';
+		}
+
 		$name = basename((string)($url['path'] ?? ''));
 		$extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-		
-		if( !in_array( $extension, $img_extensions ) ) {
 
-			$image = new thumbnail($imageurl);
-
-			if (!$image->error) {
-				$name = 'image_'.UniqIDReal().'.'.$image->format;
-			} else {
-				if (stripos($imageurl, ".php") !== false) return '';
-				if (stripos($imageurl, ".phtm") !== false) return '';
+		// URL üzerinden yalnızca geçerli görsel dosyalarına izin ver
+		$image = new thumbnail(array('tmp_name' => $this->from, 'name' => $name));
+		if ( !$image->error ) {
+			if ( !in_array( $extension, $img_extensions, true ) ) {
+				$name = 'image_' . UniqIDReal() . '.' . $image->format;
 			}
-			
 			unset($image);
+		} else {
+			unset($image);
+			$this->from = '';
+			$this->remote = null;
+			return '';
 		}
 
-		$this->from = $imageurl;
+		$this->file_name = $name;
 
 		return $name;
     }
-	
+
     function getFileSize() {
-
-		$url = @parse_url( $this->from );
-
-		if ( $url ) {
-
-			// SSRF: bir sekilde ozel/ic ag adresine isaret ediyorsa soket acma
-			if ( $this->isForbiddenUrl( $url ) ) return 0;
-			
-			if($url['scheme'] == "https" ) $port = 443; else $port = 80;
-
-			$fp = @fsockopen( $url['host'], $port, $errno, $errstr, 10);
-
-			if ($fp) {
-				$x='';
-	
-				fputs($fp,"HEAD {$url['path']} HTTP/1.0\nHOST: {$url['host']}\n\n");
-				while(!feof($fp)) $x.=fgets($fp,128);
-				fclose($fp);
-
-				if ( preg_match("#Content-Length: ([0-9]+)#i",$x,$size) ) {
-					return intval($size[1]);
-				} else {
-					return strlen(@file_get_contents($this->from));
-				}
-
-			}
-
-		}
-		
-		return 0;
-
+		return ($this->from !== '' && is_file($this->from)) ? (int)@filesize($this->from) : 0;
     }
-	
+
     function getImage() {
-        return $this->from;
+        return array('tmp_name' => $this->from, 'name' => $this->file_name);
     }
-	
+
 }
 
 class ForumUploadFileViaForm {
@@ -392,24 +260,10 @@ class ForumUploadFileViaForm {
         }
 
 		if( $this->chunks > 1 ) {
-			
-			$this->chunk_tmp_name = ROOT_DIR . "/uploads/forum/".md5($this->name.$member_id['name'].SECURE_AUTH_KEY).'.tmp';
-			
-			$max_file_size = intval($config['max_up_size']);
-			
-			if( $user_group[$member_id['user_group']]['allow_file_upload'] ) {
-	
-				if( !intval($user_group[$member_id['user_group']]['max_file_size']) ) $max_file_size = 0;
-				elseif( intval($user_group[$member_id['user_group']]['max_file_size']) > $max_file_size ) $max_file_size = intval($user_group[$member_id['user_group']]['max_file_size']);
-	
-			} elseif( !$max_file_size ) {
-				$max_file_size = 20 * 1024 * 1024;
-			}
-	
-			$this->max_file_size = $max_file_size * 1024;
-			
-			if( !$this->max_file_size ) $this->max_file_size = 1024 * 1024 * 1024;
-		
+			global $forum_cfg;
+			$this->chunk_tmp_name = ENGINE_DIR . "/cache/system/forum_chunk_" . md5($this->name . $member_id['name'] . SECURE_AUTH_KEY) . '.lock';
+			$max_mb = max(1, intval($forum_cfg['max_attachment_mb'] ?? 5));
+			$this->max_file_size = $max_mb * 1024 * 1024;
 		}
 		
 		if( $this->getErrorCode() ) {
@@ -479,7 +333,8 @@ class ForumUploadFileViaForm {
 	
     function cleanup_old_tmp(){
 		
-		$files = glob(ROOT_DIR . '/uploads/forum/*.tmp');
+		$files = glob(ENGINE_DIR . '/cache/system/forum_chunk_*.lock');
+		if (!is_array($files)) return;
 
 		foreach ($files as $tmpFile) {
 			
@@ -684,8 +539,10 @@ class ForumFileUploader {
 		
 		if(!$type) return false;
 
-		// Uzanti whitelist: yalnizca ayarlarda izin verilen turler kabul edilir
-		$allowed_union = array_merge( $this->allowed_files, $this->allowed_extensions, $this->allowed_video );
+		// Uzanti whitelist: yalnizca forum ayarlarinda izin verilen turler kabul edilir
+		$allowed_union = !empty($this->allowed_files)
+			? $this->allowed_files
+			: array_merge($this->allowed_extensions, $this->allowed_video);
 		$allowed_union = array_filter( array_map( function( $e ) { return strtolower( trim( (string) $e ) ); }, $allowed_union ) );
 
 		// Calistirilabilir/aktif icerik uzantilari hicbir zaman kabul edilmez
@@ -737,7 +594,10 @@ class ForumFileUploader {
 	}
 
 	private function resolve_upload_driver($config_remote) {
-		if (isset($_REQUEST['upload_driver']) && $_REQUEST['upload_driver'] !== '') {
+		global $member_id, $user_group;
+		$gid = intval($member_id['user_group'] ?? 5);
+		$can_change = ($gid === 1) || !empty($user_group[$gid]['allow_change_storage']);
+		if ($can_change && isset($_REQUEST['upload_driver']) && $_REQUEST['upload_driver'] !== '') {
 			$driver = intval($_REQUEST['upload_driver']);
 			return ($driver > -1) ? $driver : null;
 		}
@@ -955,17 +815,19 @@ HTML;
 
 			$driver = $this->resolve_upload_driver($config['image_remote']);
 			DLEFiles::init( $driver, $config['local_on_fail'] );
-			
-			if( intval( $config['max_up_size'] ) AND $size > ((int)$config['max_up_size'] * 1024) ) {
+
+			global $forum_cfg;
+			$forum_max_bytes = max(1, intval($forum_cfg['max_attachment_mb'] ?? 5)) * 1024 * 1024;
+			if ( $size > $forum_max_bytes || (intval( $config['max_up_size'] ) && $size > ((int)$config['max_up_size'] * 1024)) ) {
 				return $this->msg_error( $lang['images_big'] );
 			}
 
 			if( $user_group[$member_id['user_group']]['max_images'] ) {
 				$row = $db->super_query( "SELECT COUNT(*) as count FROM " . PREFIX . "_forum_uploads WHERE user_id = '{$uid}' AND post_id = '{$this->news_id}'" );
-				if( $row['count'] AND $row['count'] >= $user_group[$member_id['user_group']]['max_images'] ) return $this->msg_error( $lang['error_max_images'] );
+				if( !empty($row['count']) && $row['count'] >= $user_group[$member_id['user_group']]['max_images'] ) return $this->msg_error( $lang['error_max_images'] );
 			}
 			
-			include_once (ENGINE_DIR . '/classes/thumb.class.php');
+			include_once DLEPlugins::Check(ENGINE_DIR . '/classes/thumb.class.php');
 			$image = new thumbnail( $this->file->getImage(), true, $min_size_upload );
 			
 			if ( $image->error ){

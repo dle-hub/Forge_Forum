@@ -35,16 +35,14 @@ if ($feed_cat_alt !== "") {
     $cat = $db->super_query(
         "SELECT id, name, alt_name, permissions FROM " . PREFIX . "_forum_cats WHERE alt_name = '{$alt_sql}'",
     );
-    if ($cat && !empty($cat["id"])) {
-        if (!forum_cat_access_allowed($cat["permissions"] ?? "")) {
-            @header("HTTP/1.1 404 Not Found");
-            exit();
-        }
-        $cat_filter = " AND t.cat_id = '" . intval($cat["id"]) . "'";
+    if (!$cat || empty($cat["id"]) || !forum_cat_access_allowed($cat["permissions"] ?? "")) {
+        @header("HTTP/1.1 404 Not Found");
+        exit();
     }
+    $cat_filter = " AND t.cat_id = '" . intval($cat["id"]) . "'";
 }
 
-$cat_filter .= " AND " . forum_cat_access_where("c");
+$cat_filter .= " AND " . forum_cat_access_where("c") . " AND " . forum_topic_access_where("t");
 
 $site_name =
     !empty($config["home_url"])
@@ -113,7 +111,7 @@ $xml .= "<link>" . htmlspecialchars($channel_link, ENT_XML1, "UTF-8") . "</link>
 $xml .= "<description>" . htmlspecialchars($channel_desc, ENT_XML1, "UTF-8") . "</description>\n";
 $xml .= "<language>" . htmlspecialchars($lang_code, ENT_XML1, "UTF-8") . "</language>\n";
 $xml .= "<lastBuildDate>" . date("D, d M Y H:i:s O") . "</lastBuildDate>\n";
-$xml .= '<atom:link href="' . htmlspecialchars($self, ENT_XML1, "UTF-8") .
+$xml .= '<atom:link href="' . htmlspecialchars($self, ENT_XML1 | ENT_QUOTES, "UTF-8") .
     '" rel="self" type="application/rss+xml" />' . "\n";
 $xml .= "<generator>Forge Forum</generator>\n";
 
@@ -158,7 +156,7 @@ foreach ($items as $it) {
     }
     $xml .= "<author>" . htmlspecialchars($author, ENT_XML1, "UTF-8") . "</author>\n";
     $xml .= "<description><![CDATA[" .
-        str_replace("]]>", "]]&gt;", $desc) .
+        str_replace("]]>", "]]]]><![CDATA[>", $desc) .
         "]]></description>\n";
     $xml .= "</item>\n";
 }
@@ -166,6 +164,11 @@ foreach ($items as $it) {
 $xml .= "</channel>\n</rss>\n";
 
 @header("Content-Type: application/rss+xml; charset=utf-8");
-@header("Cache-Control: public, max-age=600");
+if (!empty($is_logged)) {
+    @header("Cache-Control: private, no-store, max-age=0");
+} else {
+    @header("Cache-Control: public, max-age=600");
+    @header("Vary: Cookie");
+}
 echo $xml;
 exit();

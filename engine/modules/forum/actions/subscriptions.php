@@ -22,13 +22,16 @@ $metatags['title'] = $lang['forum_sub_my_title'] . " - " . $forum_title;
 $forum_speedbar[$config['http_home_url'] . 'forum/'] = $lang['forum_breadcrumb_forum'];
 $forum_speedbar[''] = $lang['forum_sub_my_title'];
 
+$sub_cat_w = forum_cat_access_where("c");
+$sub_top_w = forum_topic_access_where("t");
 $db->query(
     "SELECT s.date AS sub_date, t.id, t.title, t.alt_name, t.replies, t.views, t.last_post_date,
             c.name AS cat_name, c.alt_name AS cat_alt
      FROM " . PREFIX . "_forum_subs s
      INNER JOIN " . PREFIX . "_forum_topics t ON t.id = s.topic_id
-     LEFT JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
-     WHERE s.user_id = '{$uid}' AND t.is_deleted = 0
+     INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
+     WHERE s.user_id = '{$uid}' AND t.is_deleted = 0 AND t.is_approved = 1
+       AND {$sub_cat_w} AND {$sub_top_w}
      ORDER BY t.last_post_date DESC, s.date DESC",
 );
 
@@ -67,6 +70,7 @@ while ($r = $db->get_row()) {
 }
 
 $tpl->load_template("forum/subscriptions.tpl");
+forum_set_ui_lang($tpl, $lang);
 $tpl->set("{forum_breadcrumb}", "{forum_breadcrumb}");
 $tpl->set("{sub_title}", htmlspecialchars($lang['forum_sub_my_title'], ENT_QUOTES, "UTF-8"));
 $tpl->set("{sub_count}", $count);

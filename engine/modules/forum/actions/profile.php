@@ -16,9 +16,12 @@ if( !defined( 'DATALIFEENGINE' ) ) die( "Hacking attempt!" );
 $profile_user = null;
 $uid = isset($_GET['id']) ? intval($_GET['id']) : 0;
 if( !$uid && isset($_GET['user']) ) {
-    $uname = $db->safesql( totranslit( $_GET['user'] ) );
-    $row = $db->super_query( "SELECT user_id FROM " . USERPREFIX . "_users WHERE name = '{$uname}'" );
-    $uid = $row['user_id'] ? intval($row['user_id']) : 0;
+    $raw_user = trim(strip_tags(str_replace('/', '', urldecode((string) $_GET['user']))));
+    if ($raw_user !== '') {
+        $uname = $db->safesql($raw_user);
+        $row = $db->super_query( "SELECT user_id FROM " . USERPREFIX . "_users WHERE name = '{$uname}'" );
+        $uid = !empty($row['user_id']) ? intval($row['user_id']) : 0;
+    }
 }
 if( !$uid && $f_topic_id > 0 ) {
     // URL'den user_id gelmiş olabilir
@@ -49,13 +52,15 @@ $rank = forum_get_user_rank($uid, intval($u["forum_points"]));
 // -------------------------------------------------
 // 3. İSTATİSTİKLER
 // -------------------------------------------------
+$prof_topic_w = forum_topic_access_where("t");
+
 $topic_count = $db->super_query(
     "SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_topics t
      INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
      WHERE t.user_id='{$uid}' AND t.is_deleted=0 AND t.is_approved=1
-       AND " . forum_cat_access_where("c")
+       AND " . forum_cat_access_where("c") . " AND {$prof_topic_w}"
 );
-$topic_count = intval( $topic_count['cnt'] );
+$topic_count = intval( $topic_count['cnt'] ?? 0 );
 
 $post_count = intval( $u['forum_post_count'] );
 $points     = intval( $u['forum_points'] );
@@ -72,7 +77,7 @@ $db->query(
      FROM " . PREFIX . "_forum_topics t
      INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
      WHERE t.user_id='{$uid}' AND t.is_deleted=0 AND t.is_approved=1
-       AND " . forum_cat_access_where("c") . "
+       AND " . forum_cat_access_where("c") . " AND {$prof_topic_w}
      ORDER BY t.date DESC LIMIT 5"
 );
 while( $row = $db->get_row() ) $recent_topics[] = $row;
@@ -87,7 +92,8 @@ $db->query(
      INNER JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
      INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
      WHERE p.user_id='{$uid}' AND p.is_deleted=0 AND p.is_approved=1
-       AND " . forum_cat_access_where("c") . "
+       AND t.is_deleted=0 AND t.is_approved=1
+       AND " . forum_cat_access_where("c") . " AND {$prof_topic_w}
      ORDER BY p.date DESC LIMIT 5"
 );
 while( $row = $db->get_row() ) $recent_posts[] = $row;

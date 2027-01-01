@@ -12,18 +12,8 @@ if (!defined("DATALIFEENGINE")) {
     die("Hacking attempt!");
 }
 
-$forum_lang_dir = $config['langs'];
-if (isset($config["lang_" . $config['skin']]) && $config["lang_" . $config['skin']] != '' && is_dir(ROOT_DIR . '/language/' . $config["lang_" . $config['skin']])) {
-    $forum_lang_dir = $config["lang_" . $config['skin']];
-}
-
-if (file_exists(DLEPlugins::Check(ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng'))) {
-    include_once (DLEPlugins::Check(ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng'));
-} else {
-    if (file_exists(DLEPlugins::Check(ROOT_DIR . '/language/Turkish/forum.lng'))) {
-        include_once (DLEPlugins::Check(ROOT_DIR . '/language/Turkish/forum.lng'));
-    }
-}
+include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/permission_helpers.php");
+forum_load_lang(false);
 
 global $db, $is_logged, $member_id, $config, $tpl;
 global $forum_speedbar;

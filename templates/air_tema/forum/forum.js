@@ -365,7 +365,8 @@ function forumReloadCaptcha() {
         ta.addEventListener('input', function () { check('textarea', tctx); });
         ta.addEventListener('blur', function () { setTimeout(hide, 150); });
       }
-      return true;
+      // Editör (TinyMCE/Froala) sonradan başlatılabilir; hazır olana kadar denemeye devam et
+      return false;
     }
 
     if (setup()) return;

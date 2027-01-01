@@ -95,7 +95,7 @@
                 </div>
 
                 <div class="flex items-center justify-between pt-4 border-t">
-                    <a href="{http_home_url}forum/topic/{topic_id}-konu.html#post-{post_id}" 
+                    <a href="{http_home_url}forum/topic/{topic_id}-{topic_alt}.html#post-{post_id}" 
                        class="inline-flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 font-bold cursor-pointer">
                         <i class="fa fa-arrow-left mr-1 text-gray-400"></i> {forum_edit_cancel}
                     </a>

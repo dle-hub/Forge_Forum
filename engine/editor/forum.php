@@ -70,8 +70,10 @@ $lang_code = $lang["language_code"] ? $lang["language_code"] : "tr";
 
 // Upload modal basligi: DLE adminpanel ile ayni (mod=upload)
 $_fup_modal_title = isset($lang["bb_t_up"]) ? $lang["bb_t_up"] : "Dosya yukleme";
-$_fup_editor_lang_dir = $config["langs"] ? totranslit($config["langs"]) : "Turkish";
-$_fup_admin_lng_path = ROOT_DIR . "/language/" . $_fup_editor_lang_dir . "/adminpanel.lng";
+$_fup_editor_lang_dir = function_exists("forum_resolve_lang_dir")
+    ? forum_resolve_lang_dir(!empty($f_editor_admin_panel))
+    : ($config["langs"] ? totranslit($config["langs"]) : "Turkish");
+$_fup_admin_lng_path = DLEPlugins::Check(ROOT_DIR . "/language/" . $_fup_editor_lang_dir . "/adminpanel.lng");
 if (is_file($_fup_admin_lng_path)) {
     $_fup_lang_save = $lang;
     include $_fup_admin_lng_path;
@@ -84,22 +86,19 @@ if (is_file($_fup_admin_lng_path)) {
 }
 $editor_type = forum_get_editor_type($forum_cfg, $f_editor_context);
 
-// Konu editörü (admin + önyüz): tam DLE TinyMCE toolbar
+// Konu editörü (admin): tam DLE TinyMCE toolbar
 $f_editor_full_dle = $f_editor_admin_panel || $f_editor_context === "topic";
-if ($f_editor_full_dle) {
-    $editor_type = "tinymce";
-}
 if ($f_editor_admin_panel) {
+    $editor_type = "tinymce";
     $is_admin = true;
 }
 
-// Upload modal: plupload + DLE fileuploader CSS (mod=upload ile ayni)
+// Upload modal: plupload + DLE fileuploader CSS (DLE 22'de _rtl dosyası yoktur)
 if ($can_upload) {
     global $js_array, $css_array;
     $js_array[] = "public/fileuploader/plupload/plupload.full.min.js";
     $js_array[] = "public/fileuploader/plupload/i18n/{$lang_code}.js";
-    $_fup_rtl = (isset($lang["direction"]) && $lang["direction"] == "rtl") ? "_rtl" : "";
-    $css_array[] = "public/fileuploader/fileuploader{$_fup_rtl}.css";
+    $css_array[] = "public/fileuploader/fileuploader.css";
 }
 
 if ($editor_type == "froala") {
@@ -138,6 +137,8 @@ if ($editor_type == "froala") {
     if (!is_array($onload_scripts)) {
         $onload_scripts = [];
     }
+
+    $can_upload_js = $can_upload ? 'true' : 'false';
 
     $onload_scripts[] = <<<HTML
     if (typeof dle_root === 'undefined' || !dle_root) {
@@ -344,7 +345,7 @@ if ($editor_type == "froala") {
             fileUploadMethod: 'POST'
         };
 
-        if (!{$can_upload}) {
+        if (!{$can_upload_js}) {
             froalaOptions.imageUploadURL = '';
             froalaOptions.fileUploadURL = '';
         }
@@ -567,6 +568,8 @@ JS;
         $onload_scripts = [];
     }
 
+    $can_upload_js = $can_upload ? 'true' : 'false';
+
     $onload_scripts[] = <<<HTML
     if (typeof dle_root === 'undefined' || !dle_root) {
         var dle_root = '{$config['http_home_url']}';
@@ -675,7 +678,7 @@ JS;
     tinyMCE.suffix  = '.min';
     var dle_theme = '{$dark_theme}'.trim();
     if (dle_theme !== '') { jQuery('body').addClass(dle_theme); }
-    else if (jQuery('body').hasClass('dle_theme_dark')) { dle_theme = 'dle_theme_dark'; }
+    else if (jQuery('body').hasClass('dle_theme_dark') || document.documentElement.dataset.theme === 'dark') { dle_theme = 'dle_theme_dark'; }
 
     var body_class = dle_theme;
     if (jQuery('body').hasClass('style-smoothing')) {

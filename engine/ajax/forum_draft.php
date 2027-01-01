@@ -11,29 +11,32 @@ if (!defined("DATALIFEENGINE")) {
     die("Hacking attempt!");
 }
 
+include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/permission_helpers.php");
+header("Content-Type: application/json; charset=utf-8");
+
+if (!forum_is_plugin_active()) {
+    http_response_code(403);
+    echo json_encode(["success" => false, "message" => "Plugin disabled"]);
+    exit();
+}
+
 if (!is_array($lang)) {
     $lang = [];
 }
-$forum_lang_dir = $config["langs"] ? totranslit($config["langs"]) : "Turkish";
-if (file_exists(ROOT_DIR . "/language/" . $forum_lang_dir . "/forum.lng")) {
-    include_once ROOT_DIR . "/language/" . $forum_lang_dir . "/forum.lng";
-} elseif (file_exists(ROOT_DIR . "/language/Turkish/forum.lng")) {
-    include_once ROOT_DIR . "/language/Turkish/forum.lng";
-}
-
-header("Content-Type: application/json; charset=utf-8");
+forum_load_lang(false);
 
 if (!$is_logged) {
     echo json_encode(["success" => false, "message" => $lang["forum_ajax_login"]]);
     exit();
 }
-if (!isset($_POST["user_hash"]) || $_POST["user_hash"] !== $dle_login_hash) {
+$req_hash = (string) ($_POST["user_hash"] ?? "");
+if ($req_hash === "" || !hash_equals((string) $dle_login_hash, $req_hash)) {
     echo json_encode(["success" => false, "message" => $lang["forum_ajax_csrf"]]);
     exit();
 }
 
-$__drafts = $db->super_query("SELECT value FROM " . PREFIX . "_forum_settings WHERE name='enable_drafts'");
-if ($__drafts && isset($__drafts["value"]) && $__drafts["value"] === "0") {
+$forum_cfg = forum_get_settings(["enable_drafts" => 1]);
+if (empty($forum_cfg["enable_drafts"])) {
     echo json_encode(["success" => false, "message" => $lang["forum_access_denied"]]);
     exit();
 }
@@ -93,8 +96,8 @@ echo json_encode([
     "success" => true,
     "draft" => $row && !empty($row["date"])
         ? [
-            "title" => stripslashes($row["title"]),
-            "text" => stripslashes($row["text"]),
+            "title" => (string) $row["title"],
+            "text" => (string) $row["text"],
             "cat_id" => intval($row["cat_id"]),
             "date" => $row["date"],
         ]

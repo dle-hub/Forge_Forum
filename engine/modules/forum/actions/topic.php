@@ -33,29 +33,15 @@ if (!$topic || !$topic["id"]) {
 }
 
 // Erişim Yetki Kontrolü (Access Permission Check)
-if ($topic && !empty($topic['access'])) {
-    $access = [];
-    $rules = explode("||", $topic['access']);
-    foreach ($rules as $rule) {
-        $parts = explode(":", $rule);
-        if (count($parts) == 2) {
-            $access[intval($parts[0])] = intval($parts[1]);
-        }
-    }
-    
-    $user_group_id = intval($member_id['user_group']);
-    if (isset($access[$user_group_id])) {
-        if ($access[$user_group_id] == 3) {
-            msgbox($lang['forum_access_denied'], $lang['forum_topic_no_view_perm']);
-            return;
-        }
-    }
+if (!forum_topic_access_allowed($topic["access"] ?? "")) {
+    msgbox($lang['forum_access_denied'], $lang['forum_topic_no_view_perm']);
+    return;
 }
 if ($topic["is_deleted"]) {
     msgbox($lang['forum_err_title'], $lang['forum_topic_deleted']);
     return;
 }
-if (!$topic["is_approved"] && $member_id["user_group"] > 2) {
+if (!$topic["is_approved"] && forum_current_group_id() > 2) {
     msgbox($lang['forum_err_title'], $lang['forum_topic_unapproved']);
     return;
 }
@@ -89,8 +75,10 @@ if (empty($_SESSION[$view_key])) {
     $_SESSION[$view_key] = 1;
     $topic["views"]++;
 }
-// Konuyu okundu olarak işaretle (son mesaj tarihini sakla)
-$_SESSION["forum_read_" . $tid] = isset($topic["last_post_date"]) ? $topic["last_post_date"] : time();
+// Konuyu okundu olarak işaretle (son mesaj tarihini tutarlı datetime string olarak sakla)
+$_SESSION["forum_read_" . $tid] = !empty($topic["last_post_date"])
+    ? (string) $topic["last_post_date"]
+    : date("Y-m-d H:i:s");
 
 // -------------------------------------------------
 // 4. SEO META & SPEEDBAR
@@ -136,7 +124,7 @@ if ($first_p && !empty($first_p["text"])) {
         if (strpos($og_image, "//") === 0) {
             $og_image = ($ssl ? "https:" : "http:") . $og_image;
         } elseif (strpos($og_image, "/") === 0) {
-            $og_image = ($ssl ? "https://" : "http://") . ($_SERVER["HTTP_HOST"] ?? "") . $og_image;
+            $og_image = rtrim(forum_site_url(), "/") . $og_image;
         }
     }
     if (function_exists("forum_plain_text_snippet")) {
@@ -241,10 +229,10 @@ if (is_array($forum_speedbar) && count($forum_speedbar) > 0) {
 $author = $db->super_query(
     "SELECT name, user_id, forum_points, forum_rank_id, forum_post_count
     FROM " .
-        PREFIX .
-        "_users WHERE user_id = '{$topic["user_id"]}'",
+        USERPREFIX .
+        "_users WHERE user_id = '" . intval($topic["user_id"]) . "'",
 );
-$author_name = $author["name"] ?: $lang['forum_ajax_quote_guest'];
+$author_name = ($author && !empty($author["name"])) ? $author["name"] : $lang['forum_ajax_quote_guest'];
 
 // -------------------------------------------------
 // 6. SAYFALAMA AYARLARI
@@ -555,15 +543,20 @@ foreach ($posts as $idx => $p) {
         
         // Check if user is Admin or Moderator to see interactive DLE IP dropdown menu
         if ($is_logged && ($member_id['user_group'] == 1 || $member_id['user_group'] == 2)) {
-            // Check translation keys, fall back to default Turkish if keys are missing
             $ip_info_lang = $lang['ip_info'] ?? 'IP Adres Bilgisi';
             $ip_tools_lang = $lang['ip_tools'] ?? 'Kullanıcı Ara';
             $ip_ban_lang = $lang['ip_ban'] ?? 'IP Adresini Yasakla';
-            
-            $p_ip_html = $flag_html . "<a onclick=\"return dropdownmenu(this, event, IPMenu('" . $p_ip_val . "', '" . $ip_info_lang . "', '" . $ip_tools_lang . "', '" . $ip_ban_lang . "'), '190px')\" href=\"https://www.nic.ru/whois/?searchWord={$p_ip_val}\" target=\"_blank\" class=\"forum-ip-link\">{$p_ip_val}</a>";
+
+            $ip_safe_html = htmlspecialchars($p_ip_val, ENT_QUOTES, "UTF-8");
+            $ip_safe_url = rawurlencode($p_ip_val);
+            $js_ip = htmlspecialchars(json_encode($p_ip_val, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8");
+            $js_info = htmlspecialchars(json_encode($ip_info_lang, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8");
+            $js_tools = htmlspecialchars(json_encode($ip_tools_lang, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8");
+            $js_ban = htmlspecialchars(json_encode($ip_ban_lang, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8");
+
+            $p_ip_html = $flag_html . "<a onclick=\"return dropdownmenu(this, event, IPMenu({$js_ip}, {$js_info}, {$js_tools}, {$js_ban}), '190px')\" href=\"https://www.nic.ru/whois/?searchWord={$ip_safe_url}\" target=\"_blank\" rel=\"noopener\" class=\"forum-ip-link\">{$ip_safe_html}</a>";
         } else {
-            // For guests or regular users, just show flag + raw IP (though they won't see it anyway due to post.tpl group tags)
-            $p_ip_html = $flag_html . $p_ip_val;
+            $p_ip_html = $flag_html . htmlspecialchars($p_ip_val, ENT_QUOTES, "UTF-8");
         }
     }
     
@@ -608,7 +601,7 @@ foreach ($posts as $idx => $p) {
         ? $home . "index.php?do=pm&doaction=newpm&username=" . $p_name_enc
         : "#";
     $p_pm_onclick = $p_can_pm
-        ? "DLESendPM('" . addslashes($p["user_name"]) . "'); return false;"
+        ? "DLESendPM(" . htmlspecialchars(json_encode((string) $p["user_name"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, "UTF-8") . "); return false;"
         : "return false;";
 
     // BUL: Forumda bu kullanıcının gönderilerini bul (forum profil sayfası)
@@ -616,6 +609,7 @@ foreach ($posts as $idx => $p) {
         ? $home . "index.php?do=forum&action=profile&user=" . $p_name_enc
         : "#";
 
+    $tpl->set("{topic_id}",     $tid);
     $tpl->set("{p_uid}",        $p_uid_val);
     $tpl->set("{p_email_href}", $p_email_href);
     $tpl->set("{p_pm_href}",    $p_pm_href);
@@ -691,7 +685,7 @@ foreach ($posts as $idx => $p) {
     }
 
     // Şikayet Et yetki kontrolü (Complaint permission check)
-    if ($is_logged && $member_id['name'] != $p_name) {
+    if ($is_logged && intval($member_id['user_id']) !== intval($p['user_id'])) {
         $tpl->set_block("'\\[complaint\\](.*?)\\[/complaint\\]'si", "\\1");
     } else {
         $tpl->set_block("'\\[complaint\\](.*?)\\[/complaint\\]'si", "");
@@ -700,6 +694,7 @@ foreach ($posts as $idx => $p) {
     $tpl->compile("forum_post_compiled");
     $post_html .= $tpl->result["forum_post_compiled"];
     $tpl->result["forum_post_compiled"] = "";
+    $tpl->clear();
     
     // Eğer 1. sayfa ve 1. mesaj bittiyse etiketleri hemen ardından ekle
     if ($f_page == 1 && $idx == 0 && !empty($tags_html)) {
@@ -725,16 +720,18 @@ if ($best_post_id > 0 && !empty($forum_cfg["enable_best_answer"])) {
 // 9.5 ANKET VE ETİKET SİSTEMİ (POLL & TAGS)
 // -------------------------------------------------
 $poll_html = "";
-$poll = $db->super_query("SELECT * FROM " . PREFIX . "_forum_polls WHERE topic_id = '{$tid}'");
+$poll = !empty($forum_cfg["enable_polls"])
+    ? $db->super_query("SELECT * FROM " . PREFIX . "_forum_polls WHERE topic_id = '{$tid}'")
+    : null;
 if ($poll && isset($poll['id'])) {
     $pid = intval($poll['id']);
     
     // Kullanıcı oy kullandı mı kontrolü
-    $uid = intval($member_id['user_id']);
+    $uid = $is_logged ? intval($member_id['user_id'] ?? 0) : 0;
     $has_voted = 0;
     if ($uid > 0) {
         $vote_check = $db->super_query("SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_poll_votes WHERE poll_id = '{$pid}' AND user_id = '{$uid}'");
-        $has_voted = intval($vote_check['cnt']) > 0 ? 1 : 0;
+        $has_voted = intval($vote_check['cnt'] ?? 0) > 0 ? 1 : 0;
     } else {
         $has_voted = 1; // Misafirler varsayılan olarak oylayamaz
     }
@@ -744,38 +741,46 @@ if ($poll && isset($poll['id'])) {
     if ($poll['end_date'] && strtotime($poll['end_date']) < time()) {
         $is_expired = 1;
     }
-    $is_closed = intval($poll['is_closed']) || $is_expired;
+    $is_closed = intval($poll['is_closed']) || $is_expired || !empty($topic['is_locked']) || !forum_topic_can_reply($topic['access'] ?? '');
     
     // Oy verme işlemi
-    if (isset($_POST['submit_poll_vote']) && !$has_voted && !$is_closed) {
+    if (isset($_POST['submit_poll_vote']) && !$has_voted && !$is_closed && $uid > 0) {
         // CSRF korumasi
-        if (!isset($_POST['user_hash']) || $_POST['user_hash'] !== $dle_login_hash) {
+        if (!isset($_POST['user_hash']) || !hash_equals((string) $dle_login_hash, (string) $_POST['user_hash'])) {
             msgbox($lang['forum_csrf_title'], $lang['forum_csrf_desc']);
             return;
         }
 
-        $selected_opts = $_POST['poll_options'] ?? [];
-        if (!is_array($selected_opts)) {
-            $selected_opts = [intval($selected_opts)];
+        $raw_opts = $_POST['poll_options'] ?? [];
+        if (!is_array($raw_opts)) {
+            $raw_opts = [$raw_opts];
+        }
+        $selected_opts = array_values(array_unique(array_filter(array_map('intval', $raw_opts), function ($v) {
+            return $v > 0;
+        })));
+        $max_allowed = intval($poll['multiple']) ? max(1, intval($poll['max_choices'] ?? 1)) : 1;
+        if (count($selected_opts) > $max_allowed) {
+            $selected_opts = array_slice($selected_opts, 0, $max_allowed);
         }
         
         $voted_cnt = 0;
         foreach ($selected_opts as $opt_id) {
-            $opt_id = intval($opt_id);
-            if ($opt_id > 0) {
-                // Secenek gercekten bu ankete mi ait? (baska anketin oyunu sisirmeyi engelle)
-                $opt_check = $db->super_query("SELECT id FROM " . PREFIX . "_forum_poll_options WHERE id = '{$opt_id}' AND poll_id = '{$pid}'");
-                if (empty($opt_check['id'])) continue;
+            // Secenek gercekten bu ankete mi ait? (baska anketin oyunu sisirmeyi engelle)
+            $opt_check = $db->super_query("SELECT id FROM " . PREFIX . "_forum_poll_options WHERE id = '{$opt_id}' AND poll_id = '{$pid}'");
+            if (empty($opt_check['id'])) continue;
 
-                $db->query("INSERT IGNORE INTO " . PREFIX . "_forum_poll_votes (poll_id, option_id, user_id, date) 
-                            VALUES ('{$pid}', '{$opt_id}', '{$uid}', NOW())");
-                $db->query("UPDATE " . PREFIX . "_forum_poll_options SET votes = votes + 1 WHERE id = '{$opt_id}'");
-                $voted_cnt++;
-            }
+            // Mükerrer oy kontrolü: yalnızca gerçekten yeni oy eklendiyse sayacı artır
+            $already = $db->super_query("SELECT id FROM " . PREFIX . "_forum_poll_votes WHERE poll_id = '{$pid}' AND option_id = '{$opt_id}' AND user_id = '{$uid}'");
+            if (!empty($already['id'])) continue;
+
+            $db->query("INSERT IGNORE INTO " . PREFIX . "_forum_poll_votes (poll_id, option_id, user_id, date) 
+                        VALUES ('{$pid}', '{$opt_id}', '{$uid}', NOW())");
+            $db->query("UPDATE " . PREFIX . "_forum_poll_options SET votes = votes + 1 WHERE id = '{$opt_id}'");
+            $voted_cnt++;
         }
         if ($voted_cnt > 0) {
             $has_voted = 1;
-            header("Location: " . $config['http_home_url'] . "forum/topic/" . $tid . "-" . $topic['alt_name'] . ".html");
+            header("Location: " . forum_topic_post_url($tid, $topic['alt_name']));
             exit;
         }
     }
@@ -853,24 +858,12 @@ if ($poll && isset($poll['id'])) {
 // -------------------------------------------------
 // 10. ANA ŞABLONA BASMA (TOPIC.TPL)
 // -------------------------------------------------
-// Forum editorunu yukle (varsa)
-$allow_post_reply = true;
-if ($topic && !empty($topic['access'])) {
-    $access = [];
-    $rules = explode("||", $topic['access']);
-    foreach ($rules as $rule) {
-        $parts = explode(":", $rule);
-        if (count($parts) == 2) {
-            $access[intval($parts[0])] = intval($parts[1]);
-        }
-    }
-    $user_group_id = intval($member_id['user_group']);
-    if (isset($access[$user_group_id]) && $access[$user_group_id] == 1) {
-        $allow_post_reply = false;
-    }
-}
+// Forum editorunu yukle (yalnizca giris yapmis kullanicilar icin)
+$allow_post_reply = forum_topic_can_reply($topic);
 
-if (!$allow_post_reply) {
+if (!$is_logged) {
+    $wysiwyg = "";
+} elseif (!$allow_post_reply) {
     $wysiwyg = '<div class="alert alert-warning text-sm p-4 rounded-lg" style="background:#fffbeb; border:1px solid #fef3c7; color:#b45309;"><i class="fa fa-exclamation-triangle mr-2"></i> ' . $lang['forum_topic_reply_limited'] . '</div>';
 } elseif ($forum_cfg["editor_enabled"]) {
     include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/editor_helpers.php");
@@ -961,12 +954,15 @@ while ($tg = $db->get_row()) {
 }
 if (!empty($tag_ids)) {
     $tag_in = implode(",", $tag_ids);
+    $sim_cat_where = forum_cat_access_where("c");
+    $sim_topic_where = forum_topic_access_where("t");
     $db->query(
         "SELECT t.id, t.title, t.alt_name, t.replies, t.views, COUNT(*) AS shared
          FROM " . PREFIX . "_forum_topic_tags tt
          INNER JOIN " . PREFIX . "_forum_topics t ON t.id = tt.topic_id
+         INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
          WHERE tt.tag_id IN ({$tag_in}) AND tt.topic_id != '{$tid}'
-               AND t.is_deleted=0 AND t.is_approved=1
+               AND t.is_deleted=0 AND t.is_approved=1 AND {$sim_cat_where} AND {$sim_topic_where}
          GROUP BY t.id
          ORDER BY shared DESC, t.last_post_date DESC
          LIMIT 5",
@@ -981,11 +977,12 @@ if (count($similar_rows) < 5) {
     $exclude[] = $tid;
     $excl_in = implode(",", array_map("intval", $exclude));
     $need = 5 - count($similar_rows);
+    $sim_topic_where2 = forum_topic_access_where("t");
     $db->query(
-        "SELECT id, title, alt_name, replies, views FROM " . PREFIX . "_forum_topics
-         WHERE cat_id='" . intval($topic["cat_id"]) . "' AND id NOT IN ({$excl_in})
-               AND is_deleted=0 AND is_approved=1
-         ORDER BY last_post_date DESC LIMIT {$need}",
+        "SELECT t.id, t.title, t.alt_name, t.replies, t.views FROM " . PREFIX . "_forum_topics t
+         WHERE t.cat_id='" . intval($topic["cat_id"]) . "' AND t.id NOT IN ({$excl_in})
+               AND t.is_deleted=0 AND t.is_approved=1 AND {$sim_topic_where2}
+         ORDER BY t.last_post_date DESC LIMIT {$need}",
     );
     while ($sr = $db->get_row()) {
         $similar_rows[] = $sr;
@@ -1162,13 +1159,19 @@ if (!empty($forum_cfg["enable_topic_rating"])) {
 }
 $tpl->set("{topic_rating}", $rating_html);
 
-// KONU TAŞIMA — kategori seçenekleri
+// KONU TAŞIMA — kategori seçenekleri (yalnızca moderasyon yetkisi olanlara ve erişebildiği kategoriler)
 $move_cat_opts = "";
-$db->query("SELECT id, name FROM " . PREFIX . "_forum_cats ORDER BY posi ASC, name ASC");
-while ($mcr = $db->get_row()) {
-    $mcid = intval($mcr["id"]);
-    $msel = ($mcid === intval($topic["cat_id"])) ? " selected" : "";
-    $move_cat_opts .= '<option value="' . $mcid . '"' . $msel . '>' . htmlspecialchars(stripslashes($mcr["name"]), ENT_QUOTES, "UTF-8") . '</option>';
+if ($can_moderate_topic) {
+    $move_where = forum_cat_access_where("c");
+    $db->query("SELECT c.id, c.name FROM " . PREFIX . "_forum_cats c WHERE {$move_where} ORDER BY c.posi ASC, c.name ASC");
+    while ($mcr = $db->get_row()) {
+        $mcid = intval($mcr["id"]);
+        if (!$is_group_mod && !forum_user_is_cat_mod(intval($member_id["user_id"]), $mcid) && $mcid !== intval($topic["cat_id"])) {
+            continue;
+        }
+        $msel = ($mcid === intval($topic["cat_id"])) ? " selected" : "";
+        $move_cat_opts .= '<option value="' . $mcid . '"' . $msel . '>' . htmlspecialchars(stripslashes($mcr["name"]), ENT_QUOTES, "UTF-8") . '</option>';
+    }
 }
 $tpl->set("{move_category_options}", $move_cat_opts);
 $tpl->set("{dle_login_hash}", $dle_login_hash);

@@ -18,13 +18,13 @@ if( $f_topic_id > 0 ) {
     $cat_id = $f_topic_id;
 } elseif( !empty( $f_cat ) ) {
     $row = $db->super_query( "SELECT id FROM " . PREFIX . "_forum_cats WHERE alt_name = '{$f_cat}'" );
-    $cat_id = $row['id'] ? intval( $row['id'] ) : 0;
+    $cat_id = !empty( $row['id'] ) ? intval( $row['id'] ) : 0;
 }
 
 if( !$cat_id ) { msgbox( $lang['forum_err_title'], $lang['forum_cat_not_found'] ); return; }
 
 $category = $db->super_query( "SELECT * FROM " . PREFIX . "_forum_cats WHERE id = '{$cat_id}'" );
-if( !$category['id'] ) { msgbox( $lang['forum_err_title'], $lang['forum_cat_not_found'] ); return; }
+if( !$category || empty($category['id']) ) { msgbox( $lang['forum_err_title'], $lang['forum_cat_not_found'] ); return; }
 
 // Yetki kontrolü (misafir dahil tüm gruplar için geçerli)
 if( !forum_cat_access_allowed( $category['permissions'] ) ) {
@@ -47,11 +47,13 @@ $forum_speedbar[ $config['http_home_url'] . 'forum/' . $cat_alt . '/' ] = $cat_n
 $perpage = max( 1, intval( $forum_cfg['topics_per_page'] ) );
 $offset  = ( $f_page - 1 ) * $perpage;
 
+$topic_access_sql = forum_topic_access_where("t");
+
 $total = $db->super_query(
-    "SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_topics
-     WHERE cat_id = '{$cat_id}' AND is_deleted = 0 AND is_approved = 1"
+    "SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_topics t
+     WHERE t.cat_id = '{$cat_id}' AND t.is_deleted = 0 AND t.is_approved = 1 AND {$topic_access_sql}"
 );
-$total   = intval( $total['cnt'] );
+$total   = intval( $total['cnt'] ?? 0 );
 $pages   = ceil( $total / $perpage );
 
 // -------------------------------------------------
@@ -64,10 +66,10 @@ $db->query(
     "SELECT t.*, u.name AS author_name, u.user_id AS author_id,
             lu.name AS last_name, lu.user_id AS last_uid, lu.foto AS last_foto
      FROM " . PREFIX . "_forum_topics t
-     LEFT JOIN " . PREFIX . "_users u ON u.user_id = t.user_id
-     LEFT JOIN " . PREFIX . "_users lu ON lu.user_id = t.last_user_id
+     LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = t.user_id
+     LEFT JOIN " . USERPREFIX . "_users lu ON lu.user_id = t.last_user_id
      WHERE t.cat_id = '{$cat_id}'
-       AND t.is_deleted = 0 AND t.is_approved = 1
+       AND t.is_deleted = 0 AND t.is_approved = 1 AND {$topic_access_sql}
        AND t.is_pinned = 1
      ORDER BY t.last_post_date DESC"
 );
@@ -78,10 +80,10 @@ $db->query(
     "SELECT t.*, u.name AS author_name, u.user_id AS author_id,
             lu.name AS last_name, lu.user_id AS last_uid, lu.foto AS last_foto
      FROM " . PREFIX . "_forum_topics t
-     LEFT JOIN " . PREFIX . "_users u ON u.user_id = t.user_id
-     LEFT JOIN " . PREFIX . "_users lu ON lu.user_id = t.last_user_id
+     LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = t.user_id
+     LEFT JOIN " . USERPREFIX . "_users lu ON lu.user_id = t.last_user_id
      WHERE t.cat_id = '{$cat_id}'
-       AND t.is_deleted = 0 AND t.is_approved = 1
+       AND t.is_deleted = 0 AND t.is_approved = 1 AND {$topic_access_sql}
        AND t.is_pinned = 0
      ORDER BY t.last_bump_date DESC
      LIMIT {$offset}, {$perpage}"
@@ -198,15 +200,8 @@ foreach( $topics as $t ) {
     $tpl2->set("{t_last_user}",          $last_by);
 
     // Son mesaj avatar
-    $last_foto = $t['last_foto'] ?? '';
-    if (!empty($last_foto)) {
-        if (count(explode('@', $last_foto)) == 2) {
-            $av_src = 'https://www.gravatar.com/avatar/' . md5(trim($last_foto)) . '?s=36';
-        } elseif (strpos($last_foto, '//') === 0 || strpos($last_foto, 'http') === 0) {
-            $av_src = $last_foto;
-        } else {
-            $av_src = $config['http_home_url'] . 'uploads/fotos/' . $last_foto;
-        }
+    $av_src = forum_user_avatar_url($t['last_foto'] ?? '', 36);
+    if ($av_src !== '') {
         $t_last_avatar = '<img src="' . htmlspecialchars($av_src, ENT_QUOTES, 'UTF-8') . '" alt="' . $last_by . '" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid var(--forum-border-color);flex-shrink:0;">';
     } else {
         $t_last_avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#e0eaf8;border:2px solid var(--forum-border-color);flex-shrink:0;"><i class="fa fa-user" style="font-size:13px;color:#93c5fd;"></i></span>';

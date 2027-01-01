@@ -17,6 +17,9 @@ if (!defined("DATALIFEENGINE")) {
 if (!function_exists("forum_topic_post_url")) {
     include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/editor_helpers.php");
 }
+if (!function_exists("forum_cat_access_allowed")) {
+    include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/permission_helpers.php");
+}
 
 if (!function_exists("forum_default_email_template")) {
     /**
@@ -180,11 +183,15 @@ if (!function_exists("forum_email_template_row")) {
 
 if (!function_exists("forum_site_url")) {
     /**
-     * Yönlendirme/şablon için tam site adresini döndürür.
+     * Yönlendirme/şablon için tam site adresini döndürür (DLELanguage + DLEUrl uyumlu).
      */
     function forum_site_url()
     {
         global $config;
+
+        if (function_exists("forum_base_url")) {
+            return forum_base_url();
+        }
 
         $home = (string) ($config["http_home_url"] ?? "");
         $ssl = function_exists("isSSL") && isSSL();
@@ -192,10 +199,13 @@ if (!function_exists("forum_site_url")) {
         if (strpos($home, "//") === 0) {
             $home = ($ssl ? "https:" : "http:") . $home;
         } elseif (strpos($home, "/") === 0) {
-            $home = ($ssl ? "https://" : "http://") . ($_SERVER["HTTP_HOST"] ?? "") . $home;
+            $host = defined("DLE_HOME_HOST") && DLE_HOME_HOST !== ""
+                ? DLE_HOME_HOST . (defined("DLE_HOME_PORT") && DLE_HOME_PORT ? ":" . DLE_HOME_PORT : "")
+                : preg_replace('/[^a-zA-Z0-9.\-:\[\]]/', '', (string) ($_SERVER["HTTP_HOST"] ?? ""));
+            $home = ($ssl ? "https://" : "http://") . $host . $home;
         }
 
-        return $home;
+        return rtrim($home, "/") . "/";
     }
 }
 
@@ -260,30 +270,54 @@ if (!function_exists("forum_notify_reply_email")) {
         $tid = intval($topic["id"]);
         $post_id = intval($post_id);
         $poster_uid = intval($poster_uid);
+        $cat_id = intval($topic["cat_id"] ?? 0);
+        $topic_access = (string) ($topic["access"] ?? "");
+        $cat_perms = "";
+        if ($cat_id > 0) {
+            $cat_row = $db->super_query(
+                "SELECT permissions FROM " . PREFIX . "_forum_cats WHERE id = '{$cat_id}'",
+            );
+            $cat_perms = (string) ($cat_row["permissions"] ?? "");
+        }
 
-        // Alıcı listesi: aboneler + konu yazarı
+        // Alıcı listesi: aboneler + konu yazarı (yalnızca kategori/konu erişimi olanlar)
         $recipients = [];
         $sent = 0;
 
-        $db->query(
-            "SELECT u.user_id, u.name, u.email
+        $q = $db->query(
+            "SELECT u.user_id, u.name, u.email, u.user_group, u.banned
              FROM " . PREFIX . "_forum_subs s
              INNER JOIN " . USERPREFIX . "_users u ON u.user_id = s.user_id
              WHERE s.topic_id = '{$tid}' AND s.user_id != '{$poster_uid}'",
         );
-        while ($r = $db->get_row()) {
+        while ($r = $db->get_row($q)) {
             $uid = intval($r["user_id"]);
+            $ug = intval($r["user_group"] ?? 5);
+            if (($r["banned"] ?? "") === "yes") {
+                continue;
+            }
+            if (!forum_cat_access_allowed($cat_perms, $ug) || !forum_topic_access_allowed($topic_access, $ug)) {
+                continue;
+            }
             if ($uid > 0 && !empty($r["email"])) {
                 $recipients[$uid] = $r;
             }
         }
+        $db->free($q);
 
-        $author_id = intval($topic["user_id"]);
+        $author_id = intval($topic["user_id"] ?? 0);
         if ($author_id > 0 && $author_id != $poster_uid && !isset($recipients[$author_id])) {
             $author = $db->super_query(
-                "SELECT user_id, name, email FROM " . USERPREFIX . "_users WHERE user_id = '{$author_id}'",
+                "SELECT user_id, name, email, user_group, banned FROM " . USERPREFIX . "_users WHERE user_id = '{$author_id}'",
             );
-            if ($author && !empty($author["email"])) {
+            $aug = intval($author["user_group"] ?? 5);
+            if (
+                $author &&
+                !empty($author["email"]) &&
+                ($author["banned"] ?? "") !== "yes" &&
+                forum_cat_access_allowed($cat_perms, $aug) &&
+                forum_topic_access_allowed($topic_access, $aug)
+            ) {
                 $recipients[$author_id] = $author;
             }
         }
@@ -364,7 +398,14 @@ if (!function_exists("forum_notify_category_new_topic")) {
             return 0;
         }
 
-        // Alıcı listesi (gönderen hariç)
+        $cat = $db->super_query(
+            "SELECT name, permissions FROM " . PREFIX . "_forum_cats WHERE id = '{$cat_id}'",
+        );
+        $cat_name = $cat && isset($cat["name"]) ? stripslashes((string) $cat["name"]) : "";
+        $cat_perms = (string) ($cat["permissions"] ?? "");
+        $topic_access = (string) ($topic["access"] ?? "");
+
+        // Alıcı listesi (gönderen hariç, kategori/konu erişimi doğrulanmış)
         $recipients = [];
 
         if (is_array($recipient_uids)) {
@@ -377,16 +418,24 @@ if (!function_exists("forum_notify_category_new_topic")) {
             }
             if (!empty($ids)) {
                 $in = implode(",", $ids);
-                $db->query(
-                    "SELECT user_id, name, email FROM " . USERPREFIX . "_users WHERE user_id IN ({$in})",
+                $q = $db->query(
+                    "SELECT user_id, name, email, user_group, banned FROM " . USERPREFIX . "_users WHERE user_id IN ({$in})",
                 );
-                while ($r = $db->get_row()) {
+                while ($r = $db->get_row($q)) {
+                    $ug = intval($r["user_group"] ?? 5);
+                    if (($r["banned"] ?? "") === "yes") {
+                        continue;
+                    }
+                    if (!forum_cat_access_allowed($cat_perms, $ug) || !forum_topic_access_allowed($topic_access, $ug)) {
+                        continue;
+                    }
                     $recipients[intval($r["user_id"])] = $r;
                 }
+                $db->free($q);
             }
         } else {
-            $db->query(
-                "SELECT u.user_id, u.name, u.email
+            $q = $db->query(
+                "SELECT u.user_id, u.name, u.email, u.user_group, u.banned
                  FROM " .
                     PREFIX .
                     "_forum_cat_subs s
@@ -395,9 +444,17 @@ if (!function_exists("forum_notify_category_new_topic")) {
                     "_users u ON u.user_id = s.user_id
                  WHERE s.cat_id = '{$cat_id}' AND s.user_id != '{$poster_uid}'",
             );
-            while ($r = $db->get_row()) {
+            while ($r = $db->get_row($q)) {
+                $ug = intval($r["user_group"] ?? 5);
+                if (($r["banned"] ?? "") === "yes") {
+                    continue;
+                }
+                if (!forum_cat_access_allowed($cat_perms, $ug) || !forum_topic_access_allowed($topic_access, $ug)) {
+                    continue;
+                }
                 $recipients[intval($r["user_id"])] = $r;
             }
+            $db->free($q);
         }
 
         if (empty($recipients)) {
@@ -430,11 +487,6 @@ if (!function_exists("forum_notify_category_new_topic")) {
             $poster && $poster["name"] !== ""
                 ? stripslashes($poster["name"])
                 : ($lang["forum_guest"] ?? "Misafir");
-
-        $cat = $db->super_query(
-            "SELECT name FROM " . PREFIX . "_forum_cats WHERE id = '{$cat_id}'",
-        );
-        $cat_name = $cat && isset($cat["name"]) ? stripslashes((string) $cat["name"]) : "";
 
         $title      = stripslashes((string) ($topic["title"] ?? ""));
         $link       = forum_topic_post_url($tid, $topic["alt_name"] ?? "", $post_id);

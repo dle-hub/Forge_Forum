@@ -128,7 +128,7 @@ if (!function_exists("forum_admin_cat_mods_str")) {
 // POST: SİL
 // ==================================================================
 if ($subaction == "delete" && $cat_id > 0) {
-    if ($_REQUEST["user_hash"] !== $dle_login_hash) {
+    if (empty($_REQUEST["user_hash"]) || !hash_equals((string) $dle_login_hash, (string) $_REQUEST["user_hash"])) {
         msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']);
         return;
     }
@@ -136,18 +136,32 @@ if ($subaction == "delete" && $cat_id > 0) {
     function forum_deleteCatRecursive($cat_id)
     {
         global $db;
-        $db->query(
+        $cat_id = intval($cat_id);
+        // Önce alt ID'leri topla; özyineleme $db->query_id'yi ezmesin
+        $children = [];
+        $q = $db->query(
             "SELECT id FROM " .
                 PREFIX .
                 "_forum_cats WHERE parent_id='{$cat_id}'",
         );
-        while ($row = $db->get_row()) {
-            forum_deleteCatRecursive($row["id"]);
+        while ($row = $db->get_row($q)) {
+            $children[] = intval($row["id"]);
+        }
+        $db->free($q);
+
+        foreach ($children as $child_id) {
+            forum_deleteCatRecursive($child_id);
         }
         $db->query(
             "UPDATE " .
                 PREFIX .
                 "_forum_topics SET cat_id=0 WHERE cat_id='{$cat_id}'",
+        );
+        $db->query(
+            "DELETE FROM " . PREFIX . "_forum_cat_mods WHERE cat_id='{$cat_id}'",
+        );
+        $db->query(
+            "DELETE FROM " . PREFIX . "_forum_cat_subs WHERE cat_id='{$cat_id}'",
         );
         $db->query(
             "DELETE FROM " . PREFIX . "_forum_cats WHERE id='{$cat_id}'",
@@ -167,24 +181,46 @@ if ($subaction == "delete" && $cat_id > 0) {
 // POST: KAYDET / GÜNCELLE
 // =================================================================
 if (isset($_POST["save_cat"])) {
-    if ($_POST["user_hash"] !== $dle_login_hash) {
+    if (empty($_POST["user_hash"]) || !hash_equals((string) $dle_login_hash, (string) $_POST["user_hash"])) {
         msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']);
         return;
     }
 
-    $cat_name = $db->safesql(trim($_POST["cat_name"]));
-    $cat_alt_name = $db->safesql(trim($_POST["cat_alt_name"]));
-    $cat_description = $db->safesql(trim($_POST["cat_description"]));
+    $cat_parent = intval($_POST["cat_parent"] ?? 0);
+    $cat_name_raw = trim((string) ($_POST["cat_name"] ?? ""));
+    $cat_name = $db->safesql($cat_name_raw);
+    $cat_alt_name = $db->safesql(trim((string) ($_POST["cat_alt_name"] ?? "")));
+    $cat_description = $db->safesql(trim((string) ($_POST["cat_description"] ?? "")));
     $cat_icon_raw = trim((string) ($_POST["cat_icon"] ?? ""));
     $cat_icon = $db->safesql(
         $cat_icon_raw !== ""
             ? forum_normalize_cat_icon($cat_icon_raw)
-            : forum_cat_icon_suggest($cat_name, $cat_parent),
+            : forum_cat_icon_suggest($cat_name_raw, $cat_parent),
     );
-    $cat_parent = intval($_POST["cat_parent"]);
-    $cat_permissions = $db->safesql(trim($_POST["cat_permissions"]));
-    $cat_posi = intval($_POST["cat_posi"]);
+    $cat_permissions = $db->safesql(trim((string) ($_POST["cat_permissions"] ?? "")));
+    $cat_posi = intval($_POST["cat_posi"] ?? 0);
     $cat_mods_raw = trim((string) ($_POST["cat_mods"] ?? ""));
+
+    // Döngüsel üst kategori (kendi veya alt kategorisi) engeli
+    if ($cat_id > 0 && $cat_parent > 0) {
+        if ($cat_parent === $cat_id) {
+            $cat_parent = 0;
+        } else {
+            $check_pid = $cat_parent;
+            $visited = [$cat_id => true];
+            $guard = 0;
+            while ($check_pid > 0 && $guard < 50) {
+                $guard++;
+                if (isset($visited[$check_pid])) {
+                    $cat_parent = 0;
+                    break;
+                }
+                $visited[$check_pid] = true;
+                $prow = $db->super_query("SELECT parent_id FROM " . PREFIX . "_forum_cats WHERE id='{$check_pid}'");
+                $check_pid = $prow ? intval($prow["parent_id"] ?? 0) : 0;
+            }
+        }
+    }
 
     if (empty($cat_name)) {
         msg("error", $lang['forum_error_title'], $lang['forum_cat_empty_name']);
@@ -241,10 +277,12 @@ while ($row = $db->get_row()) {
 }
 foreach ($all_cats as $id => $cat) {
     $depth = 0;
-    $pid = $cat["parent_id"];
-    while ($pid > 0 && isset($all_cats[$pid])) {
+    $pid = intval($cat["parent_id"]);
+    $seen = [$id => true];
+    while ($pid > 0 && isset($all_cats[$pid]) && !isset($seen[$pid]) && $depth < 20) {
+        $seen[$pid] = true;
         $depth++;
-        $pid = $all_cats[$pid]["parent_id"];
+        $pid = intval($all_cats[$pid]["parent_id"]);
     }
     $all_cats[$id]["depth"] = $depth;
 }

@@ -17,7 +17,7 @@ if (!$is_logged || intval($member_id["user_group"]) > 2) {
 }
 
 $metatags['title'] = ($lang['forum_mod_panel'] ?? "Moderasyon") . " - " . $forum_title;
-$metatags['header_title'] = '<meta name="robots" content="noindex, nofollow">';
+$metatags['robots'] = 'noindex, nofollow';
 $forum_speedbar[$config['http_home_url'] . 'forum/'] = $lang['forum_breadcrumb_forum'];
 $forum_speedbar[''] = $lang['forum_mod_panel'] ?? "Moderasyon";
 
@@ -67,6 +67,7 @@ $pending_posts = intval($pending_posts["cnt"]);
 // -------------------------------------------------
 $report_rows = "";
 $report_count = 0;
+$reports_list = [];
 $db->query(
     "SELECT r.*, u.name AS reporter_name FROM " . PREFIX . "_forum_reports r
      LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = r.reporter_id
@@ -74,6 +75,9 @@ $db->query(
      ORDER BY r.date DESC LIMIT 50",
 );
 while ($rep = $db->get_row()) {
+    $reports_list[] = $rep;
+}
+foreach ($reports_list as $rep) {
     $report_count++;
     $target_link = "";
     $target_label = "";

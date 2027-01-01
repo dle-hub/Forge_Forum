@@ -11,14 +11,6 @@ if (!defined("DATALIFEENGINE")) {
 if (!function_exists("forum_load_cfg")) {
     function forum_load_cfg(array $extra_defaults = [])
     {
-        global $db;
-
-        $forum_cfg = [];
-        $db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
-        while ($row = $db->get_row()) {
-            $forum_cfg[$row["name"]] = stripslashes($row["value"]);
-        }
-
         $defaults = array_merge(
             [
                 "editor_enabled" => "1",
@@ -30,6 +22,18 @@ if (!function_exists("forum_load_cfg")) {
             ],
             $extra_defaults,
         );
+
+        if (function_exists("forum_get_settings")) {
+            return forum_get_settings($defaults);
+        }
+
+        global $db;
+        $forum_cfg = [];
+        $q = $db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
+        while ($row = $db->get_row($q)) {
+            $forum_cfg[$row["name"]] = stripslashes((string) $row["value"]);
+        }
+        $db->free($q);
 
         return array_merge($defaults, $forum_cfg);
     }
@@ -80,24 +84,38 @@ if (!function_exists("forum_prepare_editor_content")) {
         $parse = new ParseFilter();
         $text = stripslashes((string) $text);
 
-        $text = preg_replace(
-            '/\[img\](https?:\/\/[^\s\]]+)\[\/img\]/i',
-            '<img src="$1" alt="">',
+        $text = preg_replace_callback(
+            '/\[img\](https?:\/\/[^\s\]"\'<>]+)\[\/img\]/i',
+            static function ($m) {
+                $url = htmlspecialchars($m[1], ENT_QUOTES, "UTF-8");
+                return '<img src="' . $url . '" alt="">';
+            },
             $text,
         );
-        $text = preg_replace(
-            '/\[img=(https?:\/\/[^\s\]]+)\](.*?)\[\/img\]/i',
-            '<img src="$1" alt="$2">',
+        $text = preg_replace_callback(
+            '/\[img=(https?:\/\/[^\s\]"\'<>]+)\](.*?)\[\/img\]/i',
+            static function ($m) {
+                $url = htmlspecialchars($m[1], ENT_QUOTES, "UTF-8");
+                $alt = htmlspecialchars(strip_tags($m[2]), ENT_QUOTES, "UTF-8");
+                return '<img src="' . $url . '" alt="' . $alt . '">';
+            },
             $text,
         );
-        $text = preg_replace(
-            '/\[thumb\](https?:\/\/[^\s\]]+)\[\/thumb\]/i',
-            '<a href="$1" target="_blank"><img src="$1" alt=""></a>',
+        $text = preg_replace_callback(
+            '/\[thumb\](https?:\/\/[^\s\]"\'<>]+)\[\/thumb\]/i',
+            static function ($m) {
+                $url = htmlspecialchars($m[1], ENT_QUOTES, "UTF-8");
+                return '<a href="' . $url . '" target="_blank" rel="noopener"><img src="' . $url . '" alt=""></a>';
+            },
             $text,
         );
-        $text = preg_replace(
-            '/\[thumb=(https?:\/\/[^\s\]]+)\](.*?)\[\/thumb\]/i',
-            '<a href="$1" target="_blank"><img src="$1" alt="$2"></a>',
+        $text = preg_replace_callback(
+            '/\[thumb=(https?:\/\/[^\s\]"\'<>]+)\](.*?)\[\/thumb\]/i',
+            static function ($m) {
+                $url = htmlspecialchars($m[1], ENT_QUOTES, "UTF-8");
+                $alt = htmlspecialchars(strip_tags($m[2]), ENT_QUOTES, "UTF-8");
+                return '<a href="' . $url . '" target="_blank" rel="noopener"><img src="' . $url . '" alt="' . $alt . '"></a>';
+            },
             $text,
         );
 
@@ -129,8 +147,9 @@ if (!function_exists("forum_sanitize_html")) {
             $config->set("Core.Encoding", "UTF-8");
             $config->set(
                 "HTML.Allowed",
-                "p,b,i,u,s,strong,em,span[style],div[style],br,ul,ol,li,a[href|target|rel],img[src|alt|width|height|style],pre,code,blockquote,h1,h2,h3,h4,h5,h6,hr,table[style],tr,td[style],th[style],sub,sup",
+                "p,b,i,u,s,strong,em,span[style|class],div[style|class],br,ul,ol,li,a[href|target|rel|class],img[src|alt|width|height|style|class],pre[class],code[class],blockquote[class],h1,h2,h3,h4,h5,h6,hr,table[style],tr,td[style],th[style],sub,sup",
             );
+            $config->set("Attr.AllowedFrameTargets", ["_blank"]);
             $config->set(
                 "CSS.AllowedProperties",
                 "color,background-color,font-size,font-weight,font-style,text-align,text-decoration,margin,padding,border,width,max-width,height,float",
@@ -138,21 +157,40 @@ if (!function_exists("forum_sanitize_html")) {
             // Disk tabanlı tanım önbelleğini devre dışı bırak (yazılabilir dizin gerektirmez)
             $config->set("Cache.DefinitionImpl", null);
             // DLE'nin HTMLPurifier derlemesinde doctype modülleri yok; img'yi elle tanımla.
+            // "Common" öznitelik grubu CSS.AllowedProperties ile doğrulanan style'ı zaten sağlar.
             $config->set("HTML.DefinitionID", "forum-html");
-            $config->set("HTML.DefinitionRev", 2);
+            $config->set("HTML.DefinitionRev", 3);
             if ($def = $config->maybeGetRawHTMLDefinition()) {
                 $def->addElement("img", "Inline", "Empty", "Common", [
                     "src*" => "URI",
                     "alt" => "Text",
                     "width" => "Pixels",
                     "height" => "Pixels",
-                    "style" => "Text",
                 ]);
             }
             $purifier = new HTMLPurifier($config);
         }
 
         return $purifier->purify($html);
+    }
+}
+
+if (!function_exists("forum_base_url")) {
+    /**
+     * DLE 22 DLELanguage + allow_alt_url uyumlu site kök adresini döndürür (sonunda / ile).
+     */
+    function forum_base_url()
+    {
+        global $config;
+
+        if (class_exists("DLEUrl") && method_exists("DLEUrl", "BuildUrl")) {
+            $u = DLEUrl::BuildUrl("main", []);
+            if ($u !== "") {
+                return rtrim($u, "/") . "/";
+            }
+        }
+
+        return rtrim((string) ($config["http_home_url"] ?? "/"), "/") . "/";
     }
 }
 
@@ -164,12 +202,15 @@ if (!function_exists("forum_topic_post_url")) {
         $tid = intval($topic_id);
         $pid = intval($post_id);
         $alt = (string) $topic_alt;
-        $perpage = max(1, intval($forum_cfg["posts_per_page"] ?? 10));
-
-        $base = $config["http_home_url"] . "forum/topic/" . $tid . "-" . $alt;
+        $perpage = max(1, intval($forum_cfg["posts_per_page"] ?? 15));
+        $use_alt = !empty($config["allow_alt_url"]);
+        $home = forum_base_url();
 
         if ($pid <= 0) {
-            return $base . ".html";
+            if ($use_alt) {
+                return $home . "forum/topic/" . $tid . "-" . $alt . ".html";
+            }
+            return $home . "index.php?do=forum&action=topic&id=" . $tid;
         }
 
         $row = $db->super_query(
@@ -180,11 +221,19 @@ if (!function_exists("forum_topic_post_url")) {
         $position = max(1, intval($row["cnt"] ?? 1));
         $page = (int) ceil($position / $perpage);
 
-        if ($page > 1) {
-            return $base . "/page/" . $page . "/#post-" . $pid;
+        if ($use_alt) {
+            $base = $home . "forum/topic/" . $tid . "-" . $alt;
+            if ($page > 1) {
+                return $base . "/page/" . $page . "/#post-" . $pid;
+            }
+            return $base . ".html#post-" . $pid;
         }
 
-        return $base . ".html#post-" . $pid;
+        $url = $home . "index.php?do=forum&action=topic&id=" . $tid;
+        if ($page > 1) {
+            $url .= "&page=" . $page;
+        }
+        return $url . "#post-" . $pid;
     }
 }
 
@@ -296,12 +345,11 @@ if (!function_exists("forum_user_avatar_url")) {
             return $foto;
         }
 
-        $parsed = @parse_url($foto);
-        if (!empty($parsed["host"])) {
-            return $foto;
+        if (strpos($foto, ":") !== false) {
+            return "";
         }
 
-        return $config["http_home_url"] . "uploads/fotos/" . $foto;
+        return $config["http_home_url"] . "uploads/fotos/" . ltrim($foto, "/");
     }
 }
 
@@ -418,62 +466,8 @@ if (!function_exists("forum_register_editor_assets")) {
 if (!function_exists("forum_ensure_uploads_table")) {
     function forum_ensure_uploads_table()
     {
-        global $db;
-
-        static $done = false;
-        if ($done) {
-            return;
-        }
-        $done = true;
-
-        // Şema kontrolü yalnızca bir kez çalışır (kilit dosyası ile atlanır)
-        $uploads_schema_lock = ENGINE_DIR . '/cache/system/forum_uploads_schema_v1.lock';
-        if (file_exists($uploads_schema_lock)) {
-            return;
-        }
-
-        $db->query(
-            "CREATE TABLE IF NOT EXISTS " .
-                PREFIX .
-                "_forum_uploads (
-            id INT(11) NOT NULL AUTO_INCREMENT,
-            user_id INT(11) NOT NULL,
-            post_id INT(11) NOT NULL DEFAULT 0,
-            filename VARCHAR(255) NOT NULL,
-            filepath VARCHAR(255) NOT NULL,
-            filesize INT(11) NOT NULL,
-            date DATETIME NOT NULL,
-            driver INT(11) NOT NULL DEFAULT 0,
-            PRIMARY KEY (id),
-            KEY user_id (user_id),
-            KEY post_id (post_id),
-            KEY date (date)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
-        );
-
-        $check_column = $db->super_query(
-            "SHOW COLUMNS FROM " . PREFIX . "_forum_uploads LIKE 'post_id'",
-        );
-        if (!$check_column) {
-            $db->query(
-                "ALTER TABLE " .
-                    PREFIX .
-                    "_forum_uploads ADD post_id INT(11) NOT NULL DEFAULT 0 AFTER user_id, ADD INDEX (post_id)",
-            );
-        }
-
-        $check_driver = $db->super_query(
-            "SHOW COLUMNS FROM " . PREFIX . "_forum_uploads LIKE 'driver'",
-        );
-        if (!$check_driver) {
-            $db->query(
-                "ALTER TABLE " .
-                    PREFIX .
-                    "_forum_uploads ADD driver INT(11) NOT NULL DEFAULT 0",
-            );
-        }
-
-        @file_put_contents($uploads_schema_lock, (string) time());
+        // Şema oluşturma/güncelleme XML kurulum ve güncelleme kancalarında yapılır.
+        return;
     }
 }
 
@@ -754,7 +748,6 @@ if (!function_exists("forum_set_ui_lang")) {
             "forum_ui_first_unread" => "forum_ui_first_unread",
             "forum_ui_replies_lc" => "forum_ui_replies_lc",
             "forum_ui_views_lc" => "forum_ui_views_lc",
-            "forum_ui_topic_label" => "forum_ui_topic_label",
             "forum_ui_tag_label" => "forum_ui_tag_label",
             "forum_ui_tag_empty" => "forum_ui_tag_empty",
             "forum_ui_category_label" => "forum_ui_category_label",
@@ -772,7 +765,6 @@ if (!function_exists("forum_set_ui_lang")) {
             "forum_ui_email" => "forum_ui_email",
             "forum_ui_send_message" => "forum_ui_send_message",
             "forum_ui_find_posts_btn" => "forum_ui_find_posts_btn",
-            "forum_ui_moderation" => "forum_ui_moderation",
             "forum_ui_js_failed" => "forum_ui_js_failed",
             "forum_ui_js_connection" => "forum_ui_js_connection",
             "forum_ui_js_no_selection" => "forum_ui_js_no_selection",
@@ -780,13 +772,11 @@ if (!function_exists("forum_set_ui_lang")) {
             "forum_ui_js_delete_suffix" => "forum_ui_js_delete_suffix",
             "forum_ui_confirm_trash_report" => "forum_ui_confirm_trash_report",
             "forum_ui_online_members" => "forum_ui_online_members",
-            "forum_ui_online" => "forum_ui_online",
             "forum_ui_topic_title_col" => "forum_ui_topic_title_col",
             "forum_ui_statistics" => "forum_ui_statistics",
             "forum_ui_last_post_col" => "forum_ui_last_post_col",
             "forum_ui_none" => "forum_ui_none",
             "forum_ui_solved_badge" => "forum_ui_solved_badge",
-            "forum_ui_clear" => "forum_ui_clear",
             "forum_ui_file" => "forum_ui_file",
             "forum_ui_replies_label" => "forum_ui_replies_label",
             "forum_ui_views_label" => "forum_ui_views_label",

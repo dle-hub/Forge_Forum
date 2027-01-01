@@ -116,7 +116,7 @@ if (isset($_POST["submit_reply"])) {
                 "_forum_posts
             WHERE user_id = '{$member_id["user_id"]}' ORDER BY date DESC LIMIT 1",
         );
-        if ($last["date"]) {
+        if ($last && !empty($last["date"])) {
             $elapsed = time() - strtotime($last["date"]);
             if ($elapsed < $flood_sec) {
                 $wait = $flood_sec - $elapsed;
@@ -154,7 +154,7 @@ if (isset($_POST["submit_reply"])) {
 
     $safe_text = $db->safesql($post_text);
     $uid = intval($member_id["user_id"]);
-    $ip = $db->safesql($_SERVER["REMOTE_ADDR"]);
+    $ip = $db->safesql(function_exists("get_ip") ? get_ip() : ($_SERVER["REMOTE_ADDR"] ?? ""));
     $now = date("Y-m-d H:i:s");
     $approved = $forum_cfg["require_approval"] ? 0 : 1;
 
@@ -181,29 +181,33 @@ if (isset($_POST["submit_reply"])) {
     // Link uploads made during reply creation to the newly created post
     forum_link_pending_uploads($new_post_id, $uid);
 
-    // Mention etiketlerini işle ve bildirim gönder
-    forum_parse_mentions($post_text, $tid, $new_post_id, $uid);
+    // Mention etiketlerini işle ve bildirim gönder (yalnızca onaylıysa)
+    if ($approved) {
+        forum_parse_mentions($post_text, $tid, $new_post_id, $uid);
+    }
 
-    // 2. Konu istatistiklerini güncelle
-    $replies = $db->super_query(
-        "SELECT COUNT(*) AS cnt FROM " .
-            PREFIX .
-            "_forum_posts
-        WHERE topic_id = '{$tid}' AND is_deleted = 0 AND is_approved = 1",
-    );
-    $replies = max(0, intval($replies["cnt"]) - 1);
+    // 2. Konu istatistiklerini güncelle (yalnızca onaylıysa son mesajı güncelle)
+    if ($approved) {
+        $replies = $db->super_query(
+            "SELECT COUNT(*) AS cnt FROM " .
+                PREFIX .
+                "_forum_posts
+            WHERE topic_id = '{$tid}' AND is_deleted = 0 AND is_approved = 1",
+        );
+        $replies = max(0, intval($replies["cnt"] ?? 0) - 1);
 
-    $db->query(
-        "UPDATE " .
-            PREFIX .
-            "_forum_topics SET
-        replies = '{$replies}',
-        last_post_id = '{$new_post_id}',
-        last_user_id = '{$uid}',
-        last_post_date = '{$now}',
-        last_bump_date = '{$now}'
-        WHERE id = '{$tid}'",
-    );
+        $db->query(
+            "UPDATE " .
+                PREFIX .
+                "_forum_topics SET
+            replies = '{$replies}',
+            last_post_id = '{$new_post_id}',
+            last_user_id = '{$uid}',
+            last_post_date = '{$now}',
+            last_bump_date = '{$now}'
+            WHERE id = '{$tid}'",
+        );
+    }
 
     // 3. Kullanıcı sayacı
     $post_cnt = $db->super_query(
@@ -219,15 +223,15 @@ if (isset($_POST["submit_reply"])) {
         WHERE user_id = '{$uid}' AND is_deleted = 0 AND is_approved = 1",
     );
     $pts =
-        intval($topic_cnt["cnt"]) * intval($forum_cfg["points_per_topic"]) +
-        intval($post_cnt["cnt"]) * intval($forum_cfg["points_per_post"]);
+        intval($topic_cnt["cnt"] ?? 0) * intval($forum_cfg["points_per_topic"]) +
+        intval($post_cnt["cnt"] ?? 0) * intval($forum_cfg["points_per_post"]);
 
     $db->query(
         "UPDATE " .
-            PREFIX .
+            USERPREFIX .
             "_users SET
         forum_post_count = '" .
-            intval($post_cnt["cnt"]) .
+            intval($post_cnt["cnt"] ?? 0) .
             "',
         forum_points = '{$pts}'
         WHERE user_id = '{$uid}'",
@@ -235,41 +239,45 @@ if (isset($_POST["submit_reply"])) {
     forum_sync_user_rank($uid, $pts);
 
     // 4. Kategori istatistikleri
-    $cat_post_cnt = $db->super_query(
-        "SELECT COUNT(*) AS cnt FROM " .
-            PREFIX .
-            "_forum_posts p
-        JOIN " .
-            PREFIX .
-            "_forum_topics t ON t.id = p.topic_id
-        WHERE t.cat_id = '{$cid}' AND p.is_deleted = 0 AND p.is_approved = 1",
-    );
-    $db->query(
-        "UPDATE " .
-            PREFIX .
-            "_forum_cats SET
-        post_count = '" .
-            intval($cat_post_cnt["cnt"]) .
-            "',
-        last_post_id = '{$new_post_id}'
-        WHERE id = '{$cid}'",
-    );
+    if ($approved) {
+        $cat_post_cnt = $db->super_query(
+            "SELECT COUNT(*) AS cnt FROM " .
+                PREFIX .
+                "_forum_posts p
+            JOIN " .
+                PREFIX .
+                "_forum_topics t ON t.id = p.topic_id
+            WHERE t.cat_id = '{$cid}' AND t.is_deleted = 0 AND t.is_approved = 1 AND p.is_deleted = 0 AND p.is_approved = 1",
+        );
+        $db->query(
+            "UPDATE " .
+                PREFIX .
+                "_forum_cats SET
+            post_count = '" .
+                intval($cat_post_cnt["cnt"] ?? 0) .
+                "',
+            last_post_id = '{$new_post_id}'
+            WHERE id = '{$cid}'",
+        );
+    }
 
-    // 5. Abonelere bildirim (varsa)
-    if ($forum_cfg["enable_notifications"]) {
-        // Not: satırlar önce toplanır; döngü içinde INSERT yapmak DLE'nin
-        // $db->query_id değerini ezip sonraki get_row() çağrısını bozar.
+    // 5. Abonelere bildirim (yalnızca onaylı mesajlar ve erişim yetkisi olan aboneler için)
+    $cat_perm_row = $db->super_query("SELECT permissions FROM " . PREFIX . "_forum_cats WHERE id = '{$cid}'");
+    $cat_perm_str = (string) ($cat_perm_row["permissions"] ?? "");
+    if ($approved && $forum_cfg["enable_notifications"]) {
         $sub_rows = [];
-        // Konu sahibi 6. adımda ayrıca bildirilir; abone listesinde tekrar
-        // gönderilmesin diye burada dışlanır (çift bildirim önlenir).
         $author_uid = intval($topic["user_id"]);
         $db->query(
-            "SELECT user_id FROM " .
+            "SELECT s.user_id, u.user_group, u.banned FROM " .
                 PREFIX .
-                "_forum_subs
-            WHERE topic_id = '{$tid}' AND user_id != '{$uid}' AND user_id != '{$author_uid}'",
+                "_forum_subs s
+            INNER JOIN " . USERPREFIX . "_users u ON u.user_id = s.user_id
+            WHERE s.topic_id = '{$tid}' AND s.user_id != '{$uid}' AND s.user_id != '{$author_uid}'",
         );
         while ($s = $db->get_row()) {
+            $sug = intval($s["user_group"] ?? 5);
+            if (($s["banned"] ?? "") === "yes") continue;
+            if (!forum_cat_access_allowed($cat_perm_str, $sug) || !forum_topic_access_allowed($topic["access"] ?? "", $sug)) continue;
             $sub_rows[] = intval($s["user_id"]);
         }
         foreach ($sub_rows as $sub_uid) {
@@ -284,14 +292,18 @@ if (isset($_POST["submit_reply"])) {
     }
 
     // 6. Konuyu açana bildirim
-    if ($forum_cfg["enable_notifications"] && $topic["user_id"] != $uid) {
-        $db->query(
-            "INSERT INTO " .
-                PREFIX .
-                "_forum_notifs
-            (user_id, from_user, type, topic_id, post_id, date)
-            VALUES ('{$topic["user_id"]}','{$uid}','reply','{$tid}','{$new_post_id}',NOW())",
-        );
+    if ($approved && $forum_cfg["enable_notifications"] && intval($topic["user_id"]) !== $uid) {
+        $author_row = $db->super_query("SELECT user_group, banned FROM " . USERPREFIX . "_users WHERE user_id = '" . intval($topic["user_id"]) . "'");
+        $aug = intval($author_row["user_group"] ?? 5);
+        if ($author_row && ($author_row["banned"] ?? "") !== "yes" && forum_cat_access_allowed($cat_perm_str, $aug) && forum_topic_access_allowed($topic["access"] ?? "", $aug)) {
+            $db->query(
+                "INSERT INTO " .
+                    PREFIX .
+                    "_forum_notifs
+                (user_id, from_user, type, topic_id, post_id, date)
+                VALUES ('" . intval($topic["user_id"]) . "','{$uid}','reply','{$tid}','{$new_post_id}',NOW())",
+            );
+        }
     }
 
     // 7. Abonelere e-posta bildirimi (yalnızca onaylı mesajlar için)
@@ -299,53 +311,18 @@ if (isset($_POST["submit_reply"])) {
         forum_notify_reply_email($topic, $new_post_id, $uid, $post_text);
     }
 
-    // Yönlendir: son sayfa + anchor
-    $total_posts = $db->super_query(
-        "SELECT COUNT(*) AS cnt FROM " .
-            PREFIX .
-            "_forum_posts
-        WHERE topic_id = '{$tid}' AND is_deleted = 0 AND is_approved = 1",
-    );
-    $total_posts = intval($total_posts["cnt"]);
-    $perpage = max(1, intval($forum_cfg["posts_per_page"]));
-    $last_page = ceil($total_posts / $perpage);
-
-    if ($config["allow_alt_url"]) {
-        if ($last_page > 1) {
-            $redirect =
-                $config["http_home_url"] .
-                "forum/topic/" .
-                $tid .
-                "-" .
-                $topic["alt_name"] .
-                "/page/" .
-                $last_page .
-                "/";
-        } else {
-            $redirect =
-                $config["http_home_url"] .
-                "forum/topic/" .
-                $tid .
-                "-" .
-                $topic["alt_name"] .
-                ".html";
-        }
-    } else {
-        $redirect =
-            $config["http_home_url"] .
-            "index.php?do=forum&action=topic&id=" .
-            $tid;
-        if ($last_page > 1) {
-            $redirect .= "&page=" . $last_page;
-        }
-    }
-
-    $redirect .= "#post-" . $new_post_id;
-
     // Taslağı temizle (başarıyla gönderildi)
     $db->query(
         "DELETE FROM " . PREFIX . "_forum_drafts WHERE user_id='{$uid}' AND type='reply' AND topic_id='{$tid}'",
     );
+
+    if (!$approved && forum_current_group_id() > 2) {
+        msgbox($lang['forum_topic_unapproved'] ?? $lang['forum_err_title'], $lang['forum_topic_unapproved']);
+        return;
+    }
+
+    // Yönlendir: son sayfa + anchor
+    $redirect = forum_topic_post_url($tid, $topic["alt_name"] ?? "", $new_post_id);
 
     header("Location: {$redirect}");
     exit();

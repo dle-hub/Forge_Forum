@@ -31,7 +31,7 @@
                     <i class="fa fa-envelope-o" aria-hidden="true"></i> {forum_ui_email}
                 </a>
                 [/has-email]
-                <a href="{http_home_url}index.php?do=forum&action=search&q={user_name}&in=posts" class="soft-button">
+                <a href="{http_home_url}index.php?do=forum&action=search&author={user_name}&in=posts" class="soft-button">
                     <i class="fa fa-search" aria-hidden="true"></i> {forum_ui_find_posts_btn}
                 </a>
                 [can-follow]

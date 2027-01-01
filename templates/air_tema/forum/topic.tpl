@@ -284,13 +284,19 @@ function triggerForumUpload() {
     if (input) input.click();
 }
 
+function forumEscHtml(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 function forumInsertUploadedContent(res) {
     var url = res.url || res.link || '';
     if (!url) return false;
+    var safeUrl = forumEscHtml(url);
+    var safeName = forumEscHtml(res.filename || '{forum_ui_file}');
 
     var content = res.is_image
-        ? '<img src="' + url + '" alt="" />'
-        : '<a href="' + url + '">' + (res.filename || '{forum_ui_file}') + '</a>';
+        ? '<img src="' + safeUrl + '" alt="" />'
+        : '<a href="' + safeUrl + '">' + safeName + '</a>';
 
     if (typeof tinymce !== 'undefined') {
         var editor = tinymce.get('forum-reply-textarea');
@@ -352,7 +358,7 @@ function handleForumUpload(input) {
         } else {
             if (statusEl) {
                 statusEl.style.color = '#ef4444';
-                statusEl.innerHTML = '<i class="fa fa-times"></i> Hata: ' + (res.message || res.error || 'Bilinmeyen hata');
+                statusEl.innerHTML = '<i class="fa fa-times"></i> ' + forumEscHtml(res.message || res.error || '{forum_ui_upload_fail}');
             }
         }
     })
@@ -366,6 +372,7 @@ function handleForumUpload(input) {
 
 function forumQuotePost(postId) {
     var btn = document.querySelector('#quote-btn-' + postId);
+    var origHtml = btn ? btn.innerHTML : '';
     if(btn) { btn.disabled = true; btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i>'; }
 
     var formData = new FormData();
@@ -378,15 +385,23 @@ function forumQuotePost(postId) {
     })
     .then(function(r){ return r.json(); })
     .then(function(res){
-        if(btn){ btn.disabled = false; btn.innerHTML = 'REPLY'; }
+        if(btn){ btn.disabled = false; btn.innerHTML = origHtml; }
         if(res.status === 'success') {
-            // Safely check TinyMCE first
             if (typeof tinymce !== 'undefined') {
                 var editor = tinymce.get('forum-reply-textarea');
                 if(editor) {
                     editor.setContent(res.text + editor.getContent());
                     editor.focus();
-                    editor.scrollIntoView({behavior:'smooth',block:'center'});
+                    var ec = editor.getContainer ? editor.getContainer() : null;
+                    if (ec && ec.scrollIntoView) ec.scrollIntoView({behavior:'smooth',block:'center'});
+                    return;
+                }
+            }
+            if (typeof jQuery !== 'undefined') {
+                var froalaEl = jQuery('#forum-reply-textarea');
+                if (froalaEl.length && typeof froalaEl.froalaEditor === 'function' && froalaEl.data('froala.editor')) {
+                    froalaEl.froalaEditor('html.insert', res.text);
+                    froalaEl.froalaEditor('events.focus');
                     return;
                 }
             }
@@ -626,7 +641,13 @@ var forumMquoteSel = [];
 function forumInsertQuoteIntoEditor(text) {
     if (typeof tinymce !== 'undefined') {
         var ed = tinymce.get('forum-reply-textarea');
-        if (ed) { ed.setContent(text + ed.getContent()); ed.focus(); ed.scrollIntoView({behavior:'smooth',block:'center'}); return true; }
+        if (ed) {
+            ed.setContent(text + ed.getContent());
+            ed.focus();
+            var ec = ed.getContainer ? ed.getContainer() : null;
+            if (ec && ec.scrollIntoView) ec.scrollIntoView({behavior:'smooth',block:'center'});
+            return true;
+        }
     }
     if (typeof jQuery !== 'undefined') {
         var fel = jQuery('#forum-reply-textarea');

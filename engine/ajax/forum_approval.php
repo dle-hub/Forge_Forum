@@ -10,37 +10,36 @@
 */
 if( !defined( 'DATALIFEENGINE' ) ) die( "Hacking attempt!" );
 
-// Dil dosyasını yükle
+include_once DLEPlugins::Check(ENGINE_DIR . '/modules/forum/permission_helpers.php');
+header('Content-Type: application/json; charset=utf-8');
+
+if (!forum_is_plugin_active()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Plugin disabled']);
+    exit;
+}
+
 if (!is_array($lang)) {
     $lang = [];
 }
-$forum_lang_dir = $config['langs'] ? totranslit($config['langs']) : 'Turkish';
-if (file_exists(ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng')) {
-    include_once (ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng');
-} else {
-    if (file_exists(ROOT_DIR . '/language/Turkish/forum.lng')) {
-        include_once (ROOT_DIR . '/language/Turkish/forum.lng');
-    }
-}
+forum_load_lang(true);
 
-if( $member_id['user_group'] > 2 ) {
-    echo json_encode(['success'=>false,'error'=>$lang['forum_ajax_unauthorized']]);
+if (!$is_logged || forum_current_group_id() > 2) {
+    echo json_encode(['success' => false, 'error' => $lang['forum_ajax_unauthorized']]);
     exit;
 }
 
-// CSRF korumasi (durum degistiren istekler)
-if( empty($_POST['user_hash']) || $_POST['user_hash'] !== $dle_login_hash ) {
-    header('Content-Type: application/json');
-    echo json_encode(['success'=>false,'error'=>$lang['forum_ajax_csrf']]);
+$req_hash = (string) ($_POST['user_hash'] ?? '');
+if ($req_hash === '' || !hash_equals((string) $dle_login_hash, $req_hash)) {
+    echo json_encode(['success' => false, 'error' => $lang['forum_ajax_csrf']]);
     exit;
 }
 
-header('Content-Type: application/json');
 $action = isset($_POST['action']) ? totranslit($_POST['action']) : '';
 $id     = isset($_POST['id']) ? intval($_POST['id']) : 0;
 $type   = isset($_POST['type']) ? totranslit($_POST['type']) : 'topic';
-$mod_id = intval($member_id['user_id']);
-$_IP    = $_SERVER['REMOTE_ADDR'];
+$mod_id = intval($member_id['user_id'] ?? 0);
+$_IP    = function_exists('get_ip') ? get_ip() : ($_SERVER['REMOTE_ADDR'] ?? '');
 
 function approvalLog($act,$target,$tid) {
     global $db,$mod_id,$_IP;
@@ -58,13 +57,13 @@ function approval_approve_topic($id) {
     $db->query("UPDATE ".PREFIX."_forum_posts SET is_approved=1 WHERE topic_id='{$id}' AND is_approved=0");
 
     $cid = intval($topic['cat_id']);
-    $postCnt = $db->super_query("SELECT COUNT(*) AS cnt FROM ".PREFIX."_forum_posts p JOIN ".PREFIX."_forum_topics t ON t.id=p.topic_id WHERE t.cat_id='{$cid}' AND p.is_deleted=0 AND t.is_deleted=0");
+    $postCnt = $db->super_query("SELECT COUNT(*) AS cnt FROM ".PREFIX."_forum_posts p JOIN ".PREFIX."_forum_topics t ON t.id=p.topic_id WHERE t.cat_id='{$cid}' AND p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1");
     $topicCnt= $db->super_query("SELECT COUNT(*) AS cnt FROM ".PREFIX."_forum_topics WHERE cat_id='{$cid}' AND is_deleted=0 AND is_approved=1");
-    $db->query("UPDATE ".PREFIX."_forum_cats SET topic_count='".intval($topicCnt['cnt'])."', post_count='".intval($postCnt['cnt'])."' WHERE id='{$cid}'");
+    $db->query("UPDATE ".PREFIX."_forum_cats SET topic_count='".intval($topicCnt['cnt'] ?? 0)."', post_count='".intval($postCnt['cnt'] ?? 0)."' WHERE id='{$cid}'");
 
     $uid = intval($topic['user_id']);
     $pc = $db->super_query("SELECT COUNT(*) AS cnt FROM ".PREFIX."_forum_posts WHERE user_id='{$uid}' AND is_deleted=0 AND is_approved=1");
-    $db->query("UPDATE ".PREFIX."_users SET forum_post_count='".intval($pc['cnt'])."' WHERE user_id='{$uid}'");
+    $db->query("UPDATE ".USERPREFIX."_users SET forum_post_count='".intval($pc['cnt'] ?? 0)."' WHERE user_id='{$uid}'");
 
     approvalLog('approve_topic','topic',$id);
     return true;
@@ -73,11 +72,21 @@ function approval_approve_topic($id) {
 function approval_reject_topic($id) {
     global $db;
     $tid = intval($id);
+    $t = $db->super_query("SELECT id, is_approved FROM ".PREFIX."_forum_topics WHERE id='{$tid}'");
+    if (!$t || empty($t['id']) || intval($t['is_approved']) !== 0) return false;
+
     $db->query("DELETE FROM ".PREFIX."_forum_likes WHERE post_id IN (SELECT id FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}')");
     $db->query("DELETE FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}'");
+    $poll = $db->super_query("SELECT id FROM ".PREFIX."_forum_polls WHERE topic_id='{$tid}'");
+    if (!empty($poll['id'])) {
+        $pid = intval($poll['id']);
+        $db->query("DELETE FROM ".PREFIX."_forum_poll_votes WHERE poll_id='{$pid}'");
+        $db->query("DELETE FROM ".PREFIX."_forum_poll_options WHERE poll_id='{$pid}'");
+    }
     $db->query("DELETE FROM ".PREFIX."_forum_polls WHERE topic_id='{$tid}'");
     $db->query("DELETE FROM ".PREFIX."_forum_topic_tags WHERE topic_id='{$tid}'");
     $db->query("DELETE FROM ".PREFIX."_forum_subs WHERE topic_id='{$tid}'");
+    $db->query("DELETE FROM ".PREFIX."_forum_notifs WHERE topic_id='{$tid}'");
     $db->query("DELETE FROM ".PREFIX."_forum_topics WHERE id='{$tid}'");
     approvalLog('reject_topic','topic',$tid);
     return true;
@@ -99,22 +108,24 @@ switch($action) {
 
             $db->query("UPDATE ".PREFIX."_forum_posts SET is_approved=1 WHERE id='{$id}'");
 
-            // Konu istatistiklerini güncelle
             $tid = intval($post['topic_id']);
             $replies = $db->super_query("SELECT COUNT(*) AS cnt FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}' AND is_deleted=0 AND is_approved=1");
             $lastPost= $db->super_query("SELECT id,user_id,date FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}' AND is_deleted=0 AND is_approved=1 ORDER BY date DESC LIMIT 1");
-            $replies = max(0, intval($replies['cnt'])-1);
+            $replies = max(0, intval($replies['cnt'] ?? 0) - 1);
+            $lp_id = !empty($lastPost['id']) ? intval($lastPost['id']) : 0;
+            $lp_uid = !empty($lastPost['user_id']) ? intval($lastPost['user_id']) : 0;
+            $lp_date = !empty($lastPost['date']) ? "'" . $db->safesql($lastPost['date']) . "'" : "NULL";
             $db->query("UPDATE ".PREFIX."_forum_topics SET
                 replies='{$replies}',
-                last_post_id='".($lastPost['id']?intval($lastPost['id']):'0')."',
-                last_user_id='".($lastPost['user_id']?intval($lastPost['user_id']):'0')."',
-                last_post_date='".($lastPost['date']?$db->safesql($lastPost['date']):'NULL')."'
+                last_post_id='{$lp_id}',
+                last_user_id='{$lp_uid}',
+                last_post_date={$lp_date}
                 WHERE id='{$tid}'");
 
             // Kullanıcı sayacı
             $uid = intval($post['user_id']);
             $pc = $db->super_query("SELECT COUNT(*) AS cnt FROM ".PREFIX."_forum_posts WHERE user_id='{$uid}' AND is_deleted=0 AND is_approved=1");
-            $db->query("UPDATE ".PREFIX."_users SET forum_post_count='".intval($pc['cnt'])."' WHERE user_id='{$uid}'");
+            $db->query("UPDATE ".USERPREFIX."_users SET forum_post_count='".intval($pc['cnt'] ?? 0)."' WHERE user_id='{$uid}'");
 
             approvalLog('approve_post','post',$id);
         }
@@ -128,17 +139,17 @@ switch($action) {
         if(!$id){ echo json_encode(['success'=>false,'error'=>$lang['forum_ajax_invalid_id']]); exit; }
 
         if($type == 'topic') {
-            $tid = $id;
-            // Beğenileri önce sil (mesajlar silinince alt sorgu boş döner)
-            $db->query("DELETE FROM ".PREFIX."_forum_likes WHERE post_id IN (SELECT id FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}')");
-            $db->query("DELETE FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}'");
-            $db->query("DELETE FROM ".PREFIX."_forum_polls WHERE topic_id='{$tid}'");
-            $db->query("DELETE FROM ".PREFIX."_forum_topic_tags WHERE topic_id='{$tid}'");
-            $db->query("DELETE FROM ".PREFIX."_forum_subs WHERE topic_id='{$tid}'");
-            $db->query("DELETE FROM ".PREFIX."_forum_topics WHERE id='{$tid}'");
-            approvalLog('reject_topic','topic',$tid);
+            if (!approval_reject_topic($id)) {
+                echo json_encode(['success'=>false,'error'=>$lang['forum_ajax_topic_not_found']]);
+                exit;
+            }
         } else {
             $pid = $id;
+            $pchk = $db->super_query("SELECT id, is_approved FROM ".PREFIX."_forum_posts WHERE id='{$pid}'");
+            if (!$pchk || empty($pchk['id']) || intval($pchk['is_approved']) !== 0) {
+                echo json_encode(['success'=>false,'error'=>$lang['forum_ajax_post_not_found']]);
+                exit;
+            }
             $db->query("DELETE FROM ".PREFIX."_forum_likes WHERE post_id='{$pid}'");
             $db->query("DELETE FROM ".PREFIX."_forum_posts WHERE id='{$pid}'");
             approvalLog('reject_post','post',$pid);
@@ -153,28 +164,34 @@ switch($action) {
         if(!$id){ echo json_encode(['success'=>false,'error'=>$lang['forum_ajax_invalid_id']]); exit; }
 
         if($type == 'topic') {
-            // Konunun kendi 'ip' kolonu yoktur; yazarin IP'sini konunun ilk mesajindan al.
             $item = $db->super_query("SELECT p.ip AS tip, p.user_id FROM ".PREFIX."_forum_posts p WHERE p.topic_id='{$id}' ORDER BY p.id ASC LIMIT 1");
         } else {
             $item = $db->super_query("SELECT p.ip AS tip, p.user_id FROM ".PREFIX."_forum_posts p WHERE p.id='{$id}'");
         }
 
-        $banIP = $item['tip'];
-        $banUID= intval($item['user_id']);
+        $banIP = ($item && !empty($item['tip'])) ? trim((string) $item['tip']) : '';
+        $banUID = ($item && !empty($item['user_id'])) ? intval($item['user_id']) : 0;
 
-        // IP'yi DLE ban listesine ekle (kalici IP ban: users_id=0, days=0, date=0)
-        if($banIP) {
+        // Yöneticinin (grup 1) IP'si yasaklanamaz
+        if ($banUID > 0) {
+            $target_u = $db->super_query("SELECT user_group FROM " . USERPREFIX . "_users WHERE user_id='{$banUID}'");
+            if ($target_u && intval($target_u['user_group'] ?? 5) === 1) {
+                echo json_encode(['success' => false, 'error' => $lang['forum_ajax_unauthorized']]);
+                exit;
+            }
+        }
+
+        if ($banIP !== '' && filter_var($banIP, FILTER_VALIDATE_IP)) {
             $db->query("INSERT IGNORE INTO " . USERPREFIX . "_banned (descr, date, days, ip, users_id, banned_from) VALUES ('Forum: Onaylanmamis spam icerik', '0', '0', '" . $db->safesql($banIP) . "', '0', 'forum')");
             @unlink(ENGINE_DIR . '/cache/system/banned.json');
         }
 
-        // İçeriği sil
-        if($type == 'topic') {
-            $tid = $id;
-            $db->query("DELETE FROM ".PREFIX."_forum_posts WHERE topic_id='{$tid}'");
-            $db->query("DELETE FROM ".PREFIX."_forum_topics WHERE id='{$tid}'");
+        // İçeriği ilişkili kayıtlarla birlikte temizle
+        if ($type == 'topic') {
+            approval_reject_topic($id);
         } else {
-            $db->query("DELETE FROM ".PREFIX."_forum_posts WHERE id='{$id}'");
+            $db->query("DELETE FROM ".PREFIX."_forum_likes WHERE post_id='{$id}'");
+            $db->query("DELETE FROM ".PREFIX."_forum_posts WHERE id='{$id}' AND is_approved=0");
         }
 
         approvalLog('ipban_'.$type,$type,$id);

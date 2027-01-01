@@ -40,12 +40,13 @@ if ( isset( $_POST['save_rank'] ) ) {
         return;
     }
 
-    $rank_title    = $db->safesql( trim( $_POST['rank_title'] ) );
-    $rank_points   = intval( $_POST['rank_points'] );
-    $rank_color    = $db->safesql( trim( $_POST['rank_color'] ) );
-    $rank_icon     = $db->safesql( trim( $_POST['rank_icon'] ) );
-    $rank_badge    = $db->safesql( trim( $_POST['rank_badge'] ) );
-    $rank_image    = $db->safesql( trim( $_POST['rank_image'] ) );
+    $rank_title    = $db->safesql( trim( (string) ($_POST['rank_title'] ?? '') ) );
+    $rank_points   = intval( $_POST['rank_points'] ?? 0 );
+    $raw_rcolor    = trim( (string) ($_POST['rank_color'] ?? '') );
+    $rank_color    = preg_match('/^#[0-9a-fA-F]{3,6}$/', $raw_rcolor) ? $db->safesql($raw_rcolor) : '#001f3f';
+    $rank_icon     = $db->safesql( preg_replace('/[^a-zA-Z0-9_\-\s]/', '', trim((string) ($_POST['rank_icon'] ?? ''))) ?: 'fa-user' );
+    $rank_badge    = $db->safesql( trim( (string) ($_POST['rank_badge'] ?? '') ) );
+    $rank_image    = $db->safesql( trim( (string) ($_POST['rank_image'] ?? '') ) );
 
     if ( empty( $rank_title ) ) {
         msg( "error", $lang['forum_error_title'], $lang['forum_rank_err_name'] );

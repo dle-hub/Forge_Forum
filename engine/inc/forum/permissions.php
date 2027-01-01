@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /*
 =====================================================
  Forge Forum Engine — Yetki Matrisi
@@ -17,12 +17,12 @@ if (!defined("DATALIFEENGINE")) {
 // POST: KATEGORI IZINLERINI TOPLU KAYDET
 // -------------------------------------------------
 if (isset($_POST["save_perms"])) {
-    if ($_POST["user_hash"] !== $dle_login_hash) {
+    if (empty($_POST["user_hash"]) || !hash_equals((string) $dle_login_hash, (string) $_POST["user_hash"])) {
         msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']);
         return;
     }
 
-    $perms = isset($_POST["perms"]) ? $_POST["perms"] : [];
+    $perms = isset($_POST["perms"]) && is_array($_POST["perms"]) ? $_POST["perms"] : [];
 
     foreach ($perms as $cat_id => $perm_value) {
         $cat_id = intval($cat_id);
@@ -77,7 +77,7 @@ $cat_tree = _perm_tree($all_cats);
 
 $groups = [];
 $db->query(
-    "SELECT id, group_name FROM " . PREFIX . "_usergroups ORDER BY id ASC",
+    "SELECT id, group_name FROM " . USERPREFIX . "_usergroups ORDER BY id ASC",
 );
 while ($row = $db->get_row()) {
     $groups[] = $row;

@@ -12,68 +12,60 @@ if (!defined("DATALIFEENGINE")) {
     die("Hacking attempt!");
 }
 
-// Veritabanı Otomatik Geçiş (Auto-Migration)
-// prefix_id kolonu her forum isteğinde doğrulanır; eski bir kilit dosyasının
-// kalması kurulum sonrası ALTER işleminin atlanmasına yol açmamalıdır.
-$db->query("SHOW COLUMNS FROM " . PREFIX . "_forum_topics LIKE 'prefix_id'");
-if (!$db->num_rows()) {
-    $db->query("ALTER TABLE " . PREFIX . "_forum_topics ADD prefix_id INT(11) DEFAULT 0 AFTER cat_id");
-}
-
-// Ayarlari veritabanindan cek
-$forum_cfg = [];
-$db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
-while ($row = $db->get_row()) {
-    $forum_cfg[$row["name"]] = stripslashes($row["value"]);
-}
-
-$forum_cfg = array_merge(
-    [
-        "topics_per_page" => 20,
-        "posts_per_page" => 15,
-        "allow_guest_view" => 1,
-        "allow_guest_post" => 0,
-        "require_approval" => 0,
-        "enable_likes" => 1,
-        "enable_dislikes" => 1,
-        "enable_notifications" => 1,
-        "enable_subscriptions" => 1,
-        "enable_ranks" => 1,
-        "enable_polls" => 1,
-        "editor_enabled" => 1,
-        "editor_type" => "froala",
-        "editor_type_topic" => "",
-        "editor_type_reply" => "",
-        "editor_upload_groups" => "1,2,3",
-        "enable_quotes" => 1,
-        "enable_mentions" => 1,
-        "enable_email_notify" => 1,
-        "enable_topic_rating" => 1,
-        "enable_rss" => 1,
-        "enable_sitemap" => 1,
-        "enable_solved" => 1,
-        "enable_best_answer" => 1,
-        "enable_similar" => 1,
-        "enable_viewers" => 1,
-        "enable_online" => 1,
-        "enable_follow" => 1,
-        "enable_drafts" => 1,
-        "enable_edit_history" => 1,
-        "enable_opengraph" => 1,
-        "enable_unread_badge" => 1,
-        "enable_cat_subscribe" => 1,
-        "enable_statistics" => 1,
-        "enable_captcha_topic" => 1,
-        "enable_captcha_reply" => 1,
-        "flood_control_sec" => 30,
-        "theme_header_color" => "#1d2d44",
-    ],
-    $forum_cfg,
-);
-
 include_once DLEPlugins::Check(
     ENGINE_DIR . "/modules/forum/permission_helpers.php",
 );
+
+// Ayarları DLE sistem önbelleğinden çek (get_vars/set_vars)
+$forum_cfg = forum_get_settings([
+    "topics_per_page" => 20,
+    "posts_per_page" => 15,
+    "points_per_post" => 5,
+    "points_per_topic" => 10,
+    "points_per_like" => 2,
+    "min_post_length" => 3,
+    "max_post_length" => 50000,
+    "enable_topic_edit_owner" => 1,
+    "enable_topic_edit_mods" => 1,
+    "allow_guest_view" => 1,
+    "allow_guest_post" => 0,
+    "require_approval" => 0,
+    "enable_likes" => 1,
+    "enable_dislikes" => 1,
+    "enable_notifications" => 1,
+    "enable_subscriptions" => 1,
+    "enable_ranks" => 1,
+    "enable_polls" => 1,
+    "editor_enabled" => 1,
+    "editor_type" => "froala",
+    "editor_type_topic" => "",
+    "editor_type_reply" => "",
+    "editor_upload_groups" => "1,2,3",
+    "upload_groups" => "1,2,3,4",
+    "enable_quotes" => 1,
+    "enable_mentions" => 1,
+    "enable_email_notify" => 1,
+    "enable_topic_rating" => 1,
+    "enable_rss" => 1,
+    "enable_sitemap" => 1,
+    "enable_solved" => 1,
+    "enable_best_answer" => 1,
+    "enable_similar" => 1,
+    "enable_viewers" => 1,
+    "enable_online" => 1,
+    "enable_follow" => 1,
+    "enable_drafts" => 1,
+    "enable_edit_history" => 1,
+    "enable_opengraph" => 1,
+    "enable_unread_badge" => 1,
+    "enable_cat_subscribe" => 1,
+    "enable_statistics" => 1,
+    "enable_captcha_topic" => 1,
+    "enable_captcha_reply" => 1,
+    "flood_control_sec" => 30,
+    "theme_header_color" => "#1d2d44",
+]);
+
 include_once DLEPlugins::Check(
     ENGINE_DIR . "/modules/forum/rank_helpers.php",
 );
@@ -86,191 +78,6 @@ include_once DLEPlugins::Check(
 include_once DLEPlugins::Check(
     ENGINE_DIR . "/modules/forum/antibot_helpers.php",
 );
-
-// E-posta bildirim şablonu + ayarı (v2) — yalnızca bir kez çalışır
-$forum_email_lock = ENGINE_DIR . "/cache/system/forum_schema_v2.lock";
-if (!file_exists($forum_email_lock)) {
-    $db->query(
-        "INSERT IGNORE INTO " .
-            PREFIX .
-            "_forum_settings (`name`, `value`) VALUES ('enable_email_notify', '1')",
-    );
-    $forum_default_tpl = $db->safesql(forum_default_email_template());
-    $forum_email_exists = $db->super_query(
-        "SELECT id FROM " . PREFIX . "_email WHERE name='forum' LIMIT 0,1",
-    );
-    if (!$forum_email_exists || empty($forum_email_exists["id"])) {
-        $db->query(
-            "INSERT INTO " .
-                PREFIX .
-                "_email (`name`, `template`, `use_html`) VALUES ('forum', '{$forum_default_tpl}', 1)",
-        );
-    }
-    @file_put_contents($forum_email_lock, (string) time());
-}
-
-// Konu puanlama tablosu (v3) — yalnızca bir kez çalışır
-$forum_rating_lock = ENGINE_DIR . "/cache/system/forum_schema_v3.lock";
-if (!file_exists($forum_rating_lock)) {
-    $db->query(
-        "CREATE TABLE IF NOT EXISTS `" .
-            PREFIX .
-            "_forum_topic_ratings` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `topic_id` int(11) NOT NULL,
-            `user_id` int(11) NOT NULL,
-            `rating` tinyint(1) NOT NULL DEFAULT '0',
-            `date` datetime NOT NULL,
-            PRIMARY KEY (`id`),
-            UNIQUE KEY `topic_user` (`topic_id`,`user_id`),
-            KEY `topic_id` (`topic_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    );
-    $db->query(
-        "INSERT IGNORE INTO " .
-            PREFIX .
-            "_forum_settings (`name`, `value`) VALUES ('enable_topic_rating', '1')",
-    );
-    @file_put_contents($forum_rating_lock, (string) time());
-}
-
-// Çözüldü kolonu + kim görüntülüyor tablosu (v4) — yalnızca bir kez çalışır
-$forum_solved_lock = ENGINE_DIR . "/cache/system/forum_schema_v4.lock";
-if (!file_exists($forum_solved_lock)) {
-    $db->query("SHOW COLUMNS FROM " . PREFIX . "_forum_topics LIKE 'is_solved'");
-    if (!$db->num_rows()) {
-        $db->query(
-            "ALTER TABLE " .
-                PREFIX .
-                "_forum_topics ADD COLUMN `is_solved` tinyint(1) NOT NULL DEFAULT '0' AFTER `is_locked`",
-        );
-    }
-    $db->query(
-        "CREATE TABLE IF NOT EXISTS `" .
-            PREFIX .
-            "_forum_viewing` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `topic_id` int(11) NOT NULL,
-            `user_id` int(11) NOT NULL,
-            `date` datetime NOT NULL,
-            PRIMARY KEY (`id`),
-            UNIQUE KEY `topic_user` (`topic_id`,`user_id`),
-            KEY `topic_id` (`topic_id`),
-            KEY `date` (`date`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    );
-    @file_put_contents($forum_solved_lock, (string) time());
-}
-
-// En iyi cevap kolonu (v5) — yalnızca bir kez çalışır
-$forum_best_lock = ENGINE_DIR . "/cache/system/forum_schema_v5.lock";
-if (!file_exists($forum_best_lock)) {
-    $db->query("SHOW COLUMNS FROM " . PREFIX . "_forum_topics LIKE 'best_post_id'");
-    if (!$db->num_rows()) {
-        $db->query(
-            "ALTER TABLE " .
-                PREFIX .
-                "_forum_topics ADD COLUMN `best_post_id` int(11) NOT NULL DEFAULT '0' AFTER `is_solved`",
-        );
-    }
-    @file_put_contents($forum_best_lock, (string) time());
-}
-
-// Kullanıcı takip tablosu (v6) — yalnızca bir kez çalışır
-$forum_follow_lock = ENGINE_DIR . "/cache/system/forum_schema_v6.lock";
-if (!file_exists($forum_follow_lock)) {
-    $db->query(
-        "CREATE TABLE IF NOT EXISTS `" .
-            PREFIX .
-            "_forum_follows` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `user_id` int(11) NOT NULL,
-            `target_id` int(11) NOT NULL,
-            `date` datetime NOT NULL,
-            PRIMARY KEY (`id`),
-            UNIQUE KEY `user_target` (`user_id`,`target_id`),
-            KEY `target_id` (`target_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    );
-    @file_put_contents($forum_follow_lock, (string) time());
-}
-
-// Mesaj taslakları tablosu (v7) — yalnızca bir kez çalışır
-$forum_draft_lock = ENGINE_DIR . "/cache/system/forum_schema_v7.lock";
-if (!file_exists($forum_draft_lock)) {
-    $db->query(
-        "CREATE TABLE IF NOT EXISTS `" .
-            PREFIX .
-            "_forum_drafts` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `user_id` int(11) NOT NULL,
-            `type` varchar(20) NOT NULL DEFAULT 'reply',
-            `topic_id` int(11) NOT NULL DEFAULT '0',
-            `cat_id` int(11) NOT NULL DEFAULT '0',
-            `title` varchar(255) NOT NULL DEFAULT '',
-            `text` mediumtext NOT NULL,
-            `date` datetime NOT NULL,
-            PRIMARY KEY (`id`),
-            UNIQUE KEY `user_type_topic` (`user_id`,`type`,`topic_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    );
-    @file_put_contents($forum_draft_lock, (string) time());
-}
-
-// Kategori moderatörleri tablosu (v8) — yalnızca bir kez çalışır
-$forum_catmod_lock = ENGINE_DIR . "/cache/system/forum_schema_v8.lock";
-if (!file_exists($forum_catmod_lock)) {
-    $db->query(
-        "CREATE TABLE IF NOT EXISTS `" .
-            PREFIX .
-            "_forum_cat_mods` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `cat_id` int(11) NOT NULL,
-            `user_id` int(11) NOT NULL,
-            PRIMARY KEY (`id`),
-            UNIQUE KEY `cat_user` (`cat_id`,`user_id`),
-            KEY `user_id` (`user_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    );
-    @file_put_contents($forum_catmod_lock, (string) time());
-}
-
-// Kategori abonelik tablosu + e-posta şablonu (v9) — yalnızca bir kez çalışır
-$forum_catsub_lock = ENGINE_DIR . "/cache/system/forum_schema_v9.lock";
-if (!file_exists($forum_catsub_lock)) {
-    $db->query(
-        "CREATE TABLE IF NOT EXISTS `" .
-            PREFIX .
-            "_forum_cat_subs` (
-            `id` int(11) NOT NULL AUTO_INCREMENT,
-            `user_id` int(11) NOT NULL,
-            `cat_id` int(11) NOT NULL,
-            `date` datetime NOT NULL,
-            PRIMARY KEY (`id`),
-            UNIQUE KEY `user_cat` (`user_id`,`cat_id`),
-            KEY `cat_id` (`cat_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
-    );
-    $db->query(
-        "INSERT IGNORE INTO " .
-            PREFIX .
-            "_forum_settings (`name`, `value`) VALUES ('enable_cat_subscribe', '1')",
-    );
-    if (function_exists("forum_default_cat_email_template")) {
-        $forum_cat_tpl = $db->safesql(forum_default_cat_email_template());
-        $forum_cat_exists = $db->super_query(
-            "SELECT id FROM " . PREFIX . "_email WHERE name='forum_cat' LIMIT 0,1",
-        );
-        if (!$forum_cat_exists || empty($forum_cat_exists["id"])) {
-            $db->query(
-                "INSERT INTO " .
-                    PREFIX .
-                    "_email (`name`, `template`, `use_html`) VALUES ('forum_cat', '{$forum_cat_tpl}', 1)",
-            );
-        }
-    }
-    @file_put_contents($forum_catsub_lock, (string) time());
-}
 
 if (!function_exists("forum_normalize_header_color")) {
     function forum_normalize_header_color($color)
@@ -299,10 +106,11 @@ if (!$forum_cfg["allow_guest_view"] && !$is_logged) {
 
 $forum_title = "Forum";
 
-// Breadcrumb kokleri
+// Breadcrumb kokleri (DLELanguage / allow_alt_url uyumlu)
+$forum_home_base = function_exists("forum_base_url") ? forum_base_url() : $config["http_home_url"];
 $forum_speedbar = [];
-$forum_speedbar[$config["http_home_url"]] = $lang['forum_breadcrumb_home'];
-$forum_speedbar[$config["http_home_url"] . "forum/"] = $lang['forum_breadcrumb_forum'];
+$forum_speedbar[$forum_home_base] = $lang['forum_breadcrumb_home'];
+$forum_speedbar[$forum_home_base . (!empty($config["allow_alt_url"]) ? "forum/" : "index.php?do=forum")] = $lang['forum_breadcrumb_forum'];
 
 $f_action = isset($_REQUEST["action"])
     ? totranslit($_REQUEST["action"])
@@ -343,7 +151,8 @@ function forum_word_filter($text) {
     foreach ($banned_words as $w) {
         if (empty($w['word'])) continue;
         $word = preg_quote($w['word'], '/');
-        $text = preg_replace('/' . $word . '/ui', $w['replacement'], $text);
+        $rep = str_replace(['\\', '$'], ['\\\\', '\\$'], (string) $w['replacement']);
+        $text = preg_replace('/' . $word . '/ui', $rep, $text);
     }
     return $text;
 }
@@ -356,19 +165,43 @@ function forum_parse_mentions($text, $topic_id, $post_id, $from_uid) {
     if (!$forum_cfg["enable_mentions"]) {
         return;
     }
-    
+
+    $topic_id = intval($topic_id);
+    $post_id = intval($post_id);
+    $from_uid = intval($from_uid);
+    if ($topic_id <= 0 || $post_id <= 0) {
+        return;
+    }
+
+    $t_row = $db->super_query(
+        "SELECT t.access, t.is_approved, t.is_deleted, c.permissions AS cat_permissions
+         FROM " . PREFIX . "_forum_topics t
+         INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
+         WHERE t.id = '{$topic_id}'"
+    );
+    if (!$t_row || !empty($t_row["is_deleted"]) || intval($t_row["is_approved"] ?? 0) !== 1) {
+        return;
+    }
+
     // @KullaniciAdi desenini yakalar (harf, rakam, alt çizgi, çizgi, nokta ve Türkçe karakterler dahil)
-    preg_match_all('/@([a-zA-Z0-9_\-\.ğüşöçİĞÜŞÖÇ]+)/u', $text, $matches);
+    preg_match_all('/@([a-zA-Z0-9_\-\.ğüşöçİĞÜŞÖÇ]+)/u', (string) $text, $matches);
     if (!empty($matches[1])) {
         $usernames = array_unique($matches[1]);
         foreach ($usernames as $username) {
             $username_escaped = $db->safesql(trim($username));
             // DLE kullanıcı tablosunda ara
-            $user = $db->super_query("SELECT user_id FROM " . USERPREFIX . "_users WHERE name = '{$username_escaped}'");
+            $user = $db->super_query("SELECT user_id, user_group, banned FROM " . USERPREFIX . "_users WHERE name = '{$username_escaped}'");
             if ($user && isset($user['user_id'])) {
                 $target_uid = intval($user['user_id']);
-                // Kendine bildirim gönderme
-                if ($target_uid == $from_uid) {
+                $target_ug = intval($user['user_group'] ?? 5);
+                // Kendine, yasaklıya veya kategori/konu erişimi olmayana bildirim gönderme
+                if ($target_uid === $from_uid || ($user['banned'] ?? '') === 'yes') {
+                    continue;
+                }
+                if (
+                    !forum_cat_access_allowed($t_row['cat_permissions'] ?? '', $target_ug) ||
+                    !forum_topic_access_allowed($t_row['access'] ?? '', $target_ug)
+                ) {
                     continue;
                 }
                 
@@ -417,10 +250,18 @@ if ($forum_tpl_fallback_dir !== "") {
     $forum_theme_main_src = is_file($forum_theme_main_tpl) ? (string) file_get_contents($forum_theme_main_tpl) : "";
 }
 
-if (is_file(ROOT_DIR . "/" . $forum_asset_base . "forum.css") && stripos($forum_main_src, "forum/forum.css") === false) {
+if (
+    is_file(ROOT_DIR . "/" . $forum_asset_base . "forum.css") &&
+    stripos($forum_main_src, "forum/forum.css") === false &&
+    stripos($forum_theme_main_src, "forum/forum.css") === false
+) {
     $tpl->css_array[] = $forum_asset_base . "forum.css";
 }
-if (is_file(ROOT_DIR . "/" . $forum_asset_base . "forum.js") && stripos($forum_main_src, "forum/forum.js") === false) {
+if (
+    is_file(ROOT_DIR . "/" . $forum_asset_base . "forum.js") &&
+    stripos($forum_main_src, "forum/forum.js") === false &&
+    stripos($forum_theme_main_src, "forum/forum.js") === false
+) {
     $tpl->js_array[] = $forum_asset_base . "forum.js";
 }
 

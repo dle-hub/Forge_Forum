@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /*
 =====================================================
  Forge Forum Engine — Modular Admin Router
@@ -9,17 +9,14 @@
 =====================================================
 */
 
-if (!defined("DATALIFEENGINE")) {
+if (!defined("DATALIFEENGINE") || !defined("LOGGED_IN")) {
+    header("HTTP/1.1 403 Forbidden");
+    header("Location: ../../");
     die("Hacking attempt!");
 }
 
-if (file_exists(DLEPlugins::Check(ROOT_DIR . '/language/' . $selected_language . '/forum.lng'))) {
-    include_once (DLEPlugins::Check(ROOT_DIR . '/language/' . $selected_language . '/forum.lng'));
-} else {
-    if (file_exists(DLEPlugins::Check(ROOT_DIR . '/language/Turkish/forum.lng'))) {
-        include_once (DLEPlugins::Check(ROOT_DIR . '/language/Turkish/forum.lng'));
-    }
-}
+include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/permission_helpers.php");
+forum_load_lang(true);
 
 if ($member_id["user_group"] > 2) {
     msg("error", $lang['forum_access_denied'], $lang['forum_no_perm']);
@@ -27,17 +24,36 @@ if ($member_id["user_group"] > 2) {
 }
 
 // Forge Forum yönetim bölümü klasik (tam sayfa) bir eklenti bölümüdür.
-// DLE 22 workspace kabuğu bu bölümü keşfedene kadar iç bağlantıları sekme
-// rotası olarak kaydetmeye çalışıp doğrulama hatası veriyor; oturumda
-// klasik olarak işaretleyerek ilk yüklemeden itibaren engelliyoruz.
+// DLE 22 workspace kabuğu keşif isteği (X-DLE-Discover) gönderdiğinde alt modülü
+// çalıştırmadan doğrudan klasik mod olarak yanıt ver.
 if (isset($_SESSION) && is_array($_SESSION)) {
     $_SESSION['admin_modules']['forum'] = false;
 }
 $GLOBALS['admin_modules']['forum'] = false;
 
+if (!empty($_SERVER['HTTP_X_DLE_DISCOVER']) && function_exists('admin_reply')) {
+    admin_reply('unsupported', array('reason' => 'classic'), 409);
+}
+
 $action = isset($_REQUEST["action"]) ? totranslit($_REQUEST["action"]) : "main";
 $sub_dir = ENGINE_DIR . "/inc/forum/";
 $self_url = "?mod=forum";
+
+// Yapılandırma ve güvenlik alt modülleri yalnızca Yönetici (Grup 1) içindir
+$admin_only_actions = [
+    "settings",
+    "permissions",
+    "promotions",
+    "categories",
+    "ranks",
+    "prefixes",
+    "wordfilter",
+    "tools",
+];
+if (in_array($action, $admin_only_actions, true) && intval($member_id["user_group"]) !== 1) {
+    msg("error", $lang['forum_access_denied'], $lang['forum_no_perm']);
+    return;
+}
 
 include_once DLEPlugins::Check($sub_dir . "admin_ui_helper.php");
 
@@ -149,6 +165,7 @@ echoheader($lang["forum_admin_title"], $lang["forum_admin_subtitle"]);
 ?>
 <div class="forum-admin">
     <script src="public/js/jquery3.js?v=<?php echo $config["cache_id"]; ?>"></script>
+    <script src="public/js/jqueryui.js?v=<?php echo $config["cache_id"]; ?>"></script>
     <script src="public/adminpanel/javascripts/forum-admin.js?v=<?php echo $config["cache_id"]; ?>"></script>
 
     <div class="forum-nav-wrap">

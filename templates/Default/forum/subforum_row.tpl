@@ -28,7 +28,7 @@
             <div class="forum-lastpost-meta">{sf_last_date}</div>
             <div class="forum-lastpost-author" style="display:flex; align-items:center; gap:5px; margin-top:4px;">
                 {sf_last_avatar}
-                <span>{forum_ui_written_by}: {sf_last_user}</span>
+                <span>{forum_ui_written_by} {sf_last_user}</span>
             </div>
         </div>
         [/sf-has-lastpost]

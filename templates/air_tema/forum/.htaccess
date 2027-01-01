@@ -6,7 +6,7 @@
    Deny from all
 </IfModule>
 
-<FilesMatch "\.(css|js|png|jpg|gif|svg|webp|ico)$|^$">
+<FilesMatch "\.(css|js|png|jpg|jpeg|gif|svg|webp|avif|ico)$|^$">
    <IfModule mod_authz_core.c>
        Require all granted
    </IfModule>

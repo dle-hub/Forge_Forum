@@ -115,7 +115,7 @@
   margin-bottom: 1.25rem;
 }
 .forum-hero-search {
-  max-w-xl;
+  max-width: 36rem;
   position: relative;
 }
 .forum-hero-search input {

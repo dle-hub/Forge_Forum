@@ -11,6 +11,11 @@ if (!defined("DATALIFEENGINE")) {
     die("Hacking attempt!");
 }
 
+if (empty($forum_cfg["enable_edit_history"])) {
+    msgbox($lang['forum_access_denied'], $lang['forum_no_perm']);
+    return;
+}
+
 $post_id = isset($_REQUEST["post_id"]) ? intval($_REQUEST["post_id"]) : 0;
 if ($post_id < 1) {
     msgbox($lang['forum_err_title'], $lang['forum_ajax_post_not_found']);
@@ -18,25 +23,41 @@ if ($post_id < 1) {
 }
 
 $post = $db->super_query(
-    "SELECT p.id, p.user_id, p.topic_id, p.text, p.updated_at, t.title AS topic_title, t.alt_name AS topic_alt
+    "SELECT p.id, p.user_id, p.topic_id, p.text, p.updated_at, p.is_deleted, p.is_approved,
+            t.title AS topic_title, t.alt_name AS topic_alt, t.cat_id, t.is_deleted AS topic_deleted,
+            t.is_approved AS topic_approved, t.access AS topic_access, c.permissions AS cat_permissions
      FROM " . PREFIX . "_forum_posts p
      LEFT JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
+     LEFT JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
      WHERE p.id = '{$post_id}'",
 );
-if (!$post || !$post["id"]) {
+if (!$post || empty($post["id"])) {
     msgbox($lang['forum_err_title'], $lang['forum_ajax_post_not_found']);
     return;
 }
 
 $uid = $is_logged ? intval($member_id["user_id"]) : 0;
-$grp = $is_logged ? intval($member_id["user_group"]) : 5;
-if ($uid !== intval($post["user_id"]) && $grp > 2) {
+$grp = forum_current_group_id();
+$is_cat_mod = $uid > 0 && function_exists("forum_user_is_cat_mod") && forum_user_is_cat_mod($uid, intval($post["cat_id"] ?? 0));
+$is_mod_allowed = ($grp <= 2 || $is_cat_mod);
+
+if (
+    !forum_cat_access_allowed($post["cat_permissions"] ?? "", $grp) ||
+    !forum_topic_access_allowed($post["topic_access"] ?? "", $grp) ||
+    (!$is_mod_allowed && (
+        $uid !== intval($post["user_id"]) ||
+        !empty($post["is_deleted"]) ||
+        !empty($post["topic_deleted"]) ||
+        empty($post["is_approved"]) ||
+        empty($post["topic_approved"])
+    ))
+) {
     msgbox($lang['forum_access_denied'], $lang['forum_no_perm']);
     return;
 }
 
 $metatags['title'] = ($lang['forum_history_title'] ?? "Düzenleme Geçmişi") . " - " . $forum_title;
-$metatags['header_title'] = '<meta name="robots" content="noindex, nofollow">';
+$metatags['robots'] = 'noindex, nofollow';
 $forum_speedbar[$config['http_home_url'] . 'forum/'] = $lang['forum_breadcrumb_forum'];
 $forum_speedbar[''] = $lang['forum_history_title'] ?? "Düzenleme Geçmişi";
 

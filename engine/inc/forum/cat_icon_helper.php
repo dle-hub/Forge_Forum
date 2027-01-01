@@ -457,7 +457,13 @@ if (!function_exists("forum_cat_icon_assets")) {
       if (!/^https?:\\/\\//i.test(path) && path.indexOf('//') !== 0) {
         src = home + path.replace(/^\\//, '');
       }
-      return '<img src="' + src + '" alt="" style="max-width:18px;max-height:18px;object-fit:contain;">';
+      var img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      img.style.maxWidth = '18px';
+      img.style.maxHeight = '18px';
+      img.style.objectFit = 'contain';
+      return img;
     }
     var icon = val.replace(/^fa\\s+/, 'fa-');
     if (icon.indexOf('fa-') !== 0) icon = 'fa-' + icon;
@@ -475,10 +481,10 @@ if (!function_exists("forum_cat_icon_assets")) {
       icon = 'img:' + forumToRelativeUrl(icon, home);
     }
     \$picker.find('.forum-icon-input').val(icon);
-    \$picker.find('.forum-icon-preview').html(forumPreviewHtml(\$picker, icon));
+    \$picker.find('.forum-icon-preview').empty().append(forumPreviewHtml(\$picker, icon));
     \$picker.find('.forum-icon-item').removeClass('active');
     if (!forumIsImageIcon(icon)) {
-      \$picker.find('.forum-icon-item[data-icon="' + icon + '"]').addClass('active');
+      \$picker.find('.forum-icon-item').filter(function(){ return $(this).attr('data-icon') === icon; }).addClass('active');
     }
   }
   $(function(){

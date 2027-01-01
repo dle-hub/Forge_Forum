@@ -22,45 +22,8 @@ if (!function_exists("forum_users_table")) {
 if (!function_exists("forum_ensure_rank_schema")) {
     function forum_ensure_rank_schema()
     {
-        global $db;
-
-        static $done = false;
-        if ($done) {
-            return;
-        }
-        $done = true;
-
-        // Şema kontrolü yalnızca bir kez çalışır (kilit dosyası ile atlanır)
-        $rank_schema_lock = ENGINE_DIR . '/cache/system/forum_rank_schema_v1.lock';
-        if (file_exists($rank_schema_lock)) {
-            return;
-        }
-
-        $db->query(
-            "SHOW COLUMNS FROM " . PREFIX . "_forum_ranks LIKE 'image'",
-        );
-        if (!$db->num_rows()) {
-            $db->query(
-                "ALTER TABLE " .
-                    PREFIX .
-                    "_forum_ranks ADD COLUMN `image` varchar(255) NOT NULL DEFAULT '' AFTER `icon`",
-            );
-        }
-
-        $users_table = forum_users_table();
-        $db->query("SHOW COLUMNS FROM `{$users_table}` LIKE 'forum_manual_rank_id'");
-        if (!$db->num_rows()) {
-            $after = "forum_rank_id";
-            $db->query("SHOW COLUMNS FROM `{$users_table}` LIKE 'forum_rank_id'");
-            if (!$db->num_rows()) {
-                $after = "user_id";
-            }
-            $db->query(
-                "ALTER TABLE `{$users_table}` ADD COLUMN `forum_manual_rank_id` INT(11) NOT NULL DEFAULT '0' AFTER `{$after}`",
-            );
-        }
-
-        @file_put_contents($rank_schema_lock, (string) time());
+        // Şema oluşturma/güncelleme XML kurulum ve güncelleme kancalarında yapılır.
+        return;
     }
 }
 
@@ -288,9 +251,6 @@ if (!function_exists("forum_sync_user_rank")) {
         }
 
         if (!forum_ranks_enabled()) {
-            $db->query(
-                "UPDATE `{$users_table}` SET forum_rank_id='0', forum_manual_rank_id='0' WHERE user_id='{$user_id}'",
-            );
             return null;
         }
 

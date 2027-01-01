@@ -46,12 +46,13 @@ if (isset($_POST["save_prefix"])) {
         return;
     }
 
-    $pfx_name = $db->safesql(trim($_POST["prefix_name"]));
-    $pfx_color = $db->safesql(trim($_POST["prefix_color"]));
-    $pfx_icon = $db->safesql(trim($_POST["prefix_icon"]));
-    $pfx_cat_id = intval($_POST["prefix_cat_id"]);
+    $pfx_name = $db->safesql(trim($_POST["prefix_name"] ?? ""));
+    $raw_color = trim((string) ($_POST["prefix_color"] ?? ""));
+    $pfx_color = preg_match('/^#[0-9a-fA-F]{3,6}$/', $raw_color) ? $db->safesql($raw_color) : "#3498db";
+    $pfx_icon = $db->safesql(preg_replace('/[^a-zA-Z0-9_\-\s]/', '', trim((string) ($_POST["prefix_icon"] ?? ""))) ?: "fa-tag");
+    $pfx_cat_id = intval($_POST["prefix_cat_id"] ?? 0);
     $pfx_is_required = isset($_POST["prefix_is_required"]) ? 1 : 0;
-    $pfx_posi = intval($_POST["prefix_posi"]);
+    $pfx_posi = intval($_POST["prefix_posi"] ?? 0);
 
     if (empty($pfx_name)) {
         msg("error", $lang['forum_error_title'], $lang['forum_prefix_empty_name']);

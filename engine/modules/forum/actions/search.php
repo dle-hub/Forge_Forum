@@ -16,6 +16,9 @@ if( !defined( 'DATALIFEENGINE' ) ) die( "Hacking attempt!" );
 $q       = isset($_GET['q']) ? trim($_GET['q']) : '';
 $mode    = isset($_GET['mode']) ? totranslit($_GET['mode']) : '';
 $in      = isset($_GET['in']) ? totranslit($_GET['in']) : 'topics'; // topics veya posts
+if (!in_array($in, ['topics', 'posts'], true)) {
+    $in = 'topics';
+}
 $author  = isset($_GET['author']) ? trim((string) $_GET['author']) : '';
 $date_from = isset($_GET['date_from']) ? trim((string) $_GET['date_from']) : '';
 $date_to   = isset($_GET['date_to']) ? trim((string) $_GET['date_to']) : '';
@@ -41,30 +44,40 @@ $forum_speedbar[''] = $lang['forum_search_breadcrumb'];
 // -------------------------------------------------
 // 3. ARAMA VEYA FİLTRELEME YAP
 // -------------------------------------------------
+$topic_access_w = forum_topic_access_where("t");
+
 if( $has_search ) {
     
     if( !empty($mode) ) {
+        $in = 'topics';
         if( $mode === 'new' ) {
             $metatags['title'] = sprintf($lang['forum_search_new_title'], $forum_title);
             $forum_speedbar[''] = $lang['forum_search_new_breadcrumb'];
 
-            // Okunmamis (session bazli) filtre — category.php/topic.php ile ayni mantik:
-            // konu goruntulendiginde $_SESSION['forum_read_<id>'] = last_post_date olarak isaretlenir.
-            // Okunmamis = hic goruntulenmemis VEYA son mesaj tarihi okunma tarihinden yeni.
+            $read_map = [];
+            if ($is_logged && intval($member_id['user_id'] ?? 0) > 0) {
+                $ruid = intval($member_id['user_id']);
+                $db->query("SELECT topic_id, date FROM " . PREFIX . "_forum_readlog WHERE user_id = '{$ruid}'");
+                while ($rr = $db->get_row()) {
+                    $read_map[intval($rr['topic_id'])] = $rr['date'];
+                }
+            }
+
             $unread = array();
             $db->query(
                 "SELECT t.*, u.name AS author_name, c.name AS cat_name
                  FROM " . PREFIX . "_forum_topics t
-                 LEFT JOIN " . PREFIX . "_users u ON u.user_id = t.user_id
-                 LEFT JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
+                 LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = t.user_id
+                 INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
                  WHERE t.is_deleted = 0 AND t.is_approved = 1
-                       AND " . forum_cat_access_where("c") . "
+                       AND " . forum_cat_access_where("c") . " AND {$topic_access_w}
                  ORDER BY t.last_bump_date DESC
                  LIMIT 300"
             );
             while( $row = $db->get_row() ) {
-                $read_key  = "forum_read_" . intval($row['id']);
-                $last_read = isset($_SESSION[$read_key]) ? $_SESSION[$read_key] : null;
+                $tid_r     = intval($row['id']);
+                $read_key  = "forum_read_" . $tid_r;
+                $last_read = $read_map[$tid_r] ?? (isset($_SESSION[$read_key]) ? $_SESSION[$read_key] : null);
                 $last_post = !empty($row['last_post_date']) ? $row['last_post_date'] : $row['date'];
                 if( !$last_read OR $last_post > $last_read ) {
                     $unread[] = $row;
@@ -83,17 +96,17 @@ if( $has_search ) {
             $cnt_row = $db->super_query("SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_topics t
                 INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
                 WHERE t.last_bump_date >= '{$today_start}' AND t.is_deleted=0 AND t.is_approved=1
-                AND " . forum_cat_access_where("c"));
-            $total = intval($cnt_row['cnt']);
+                AND " . forum_cat_access_where("c") . " AND {$topic_access_w}");
+            $total = intval($cnt_row['cnt'] ?? 0);
             
             if( $total > 0 ) {
                 $db->query(
                     "SELECT t.*, u.name AS author_name, c.name AS cat_name
                      FROM " . PREFIX . "_forum_topics t
-                     LEFT JOIN " . PREFIX . "_users u ON u.user_id=t.user_id
-                     LEFT JOIN " . PREFIX . "_forum_cats c ON c.id=t.cat_id
+                     LEFT JOIN " . USERPREFIX . "_users u ON u.user_id=t.user_id
+                     INNER JOIN " . PREFIX . "_forum_cats c ON c.id=t.cat_id
                      WHERE t.last_bump_date >= '{$today_start}' AND t.is_deleted=0 AND t.is_approved=1
-                       AND " . forum_cat_access_where("c") . "
+                       AND " . forum_cat_access_where("c") . " AND {$topic_access_w}
                      ORDER BY t.last_bump_date DESC
                      LIMIT {$offset}, {$perpage}"
                 );
@@ -108,6 +121,7 @@ if( $has_search ) {
         }
 
         $safe_q = $db->safesql( $q );
+        $like_q = $db->safesql( addcslashes($q, '%_\\') );
         if( !empty($q) ) {
             $metatags['title'] = sprintf($lang['forum_search_results_title'], htmlspecialchars($q, ENT_QUOTES, 'UTF-8'), $forum_title);
         }
@@ -126,9 +140,9 @@ if( $has_search ) {
 
         if( $in === 'topics' ) {
             // Konu başlıklarında / etiketlerde ara + yazar + tarih
-            $w = "t.is_deleted=0 AND t.is_approved=1 AND " . forum_cat_access_where("c");
+            $w = "t.is_deleted=0 AND t.is_approved=1 AND " . forum_cat_access_where("c") . " AND {$topic_access_w}";
             if( !empty($q) ) {
-                $w .= " AND (t.title LIKE '%{$safe_q}%' OR t.id IN (
+                $w .= " AND (t.title LIKE '%{$like_q}%' OR t.id IN (
                      SELECT tt.topic_id FROM " . PREFIX . "_forum_topic_tags tt
                      INNER JOIN " . PREFIX . "_forum_tags tag ON tag.id = tt.tag_id
                      WHERE tag.name = '{$safe_q}' OR tag.alt_name = '{$safe_q}'
@@ -143,14 +157,14 @@ if( $has_search ) {
             $total = $db->super_query("SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_topics t
                 INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
                 WHERE {$w}");
-            $total = intval($total['cnt']);
+            $total = intval($total['cnt'] ?? 0);
 
             if($total > 0) {
                 $db->query(
                     "SELECT t.*, u.name AS author_name, c.name AS cat_name
                      FROM " . PREFIX . "_forum_topics t
-                     LEFT JOIN " . PREFIX . "_users u ON u.user_id=t.user_id
-                     LEFT JOIN " . PREFIX . "_forum_cats c ON c.id=t.cat_id
+                     LEFT JOIN " . USERPREFIX . "_users u ON u.user_id=t.user_id
+                     INNER JOIN " . PREFIX . "_forum_cats c ON c.id=t.cat_id
                      WHERE {$w}
                      ORDER BY t.last_bump_date DESC
                      LIMIT {$offset}, {$perpage}"
@@ -159,8 +173,8 @@ if( $has_search ) {
             }
         } else {
             // Mesaj içeriklerinde ara + yazar + tarih
-            $w = "p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND " . forum_cat_access_where("c");
-            if( !empty($q) ) $w .= " AND p.text LIKE '%{$safe_q}%'";
+            $w = "p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND " . forum_cat_access_where("c") . " AND {$topic_access_w}";
+            if( !empty($q) ) $w .= " AND p.text LIKE '%{$like_q}%'";
             if( $author !== '' ) {
                 $w .= $author_ok ? " AND p.user_id='{$author_id}'" : " AND p.user_id='-1'";
             }
@@ -173,13 +187,13 @@ if( $has_search ) {
                  INNER JOIN " . PREFIX . "_forum_cats c ON c.id=t.cat_id
                  WHERE {$w}"
             );
-            $total = intval($total['cnt']);
+            $total = intval($total['cnt'] ?? 0);
 
             if($total > 0) {
                 $db->query(
                     "SELECT p.*, u.name AS author_name, t.title AS topic_title, t.alt_name AS topic_alt, t.id AS tid
                      FROM " . PREFIX . "_forum_posts p
-                     LEFT JOIN " . PREFIX . "_users u ON u.user_id=p.user_id
+                     LEFT JOIN " . USERPREFIX . "_users u ON u.user_id=p.user_id
                      INNER JOIN " . PREFIX . "_forum_topics t ON t.id=p.topic_id
                      INNER JOIN " . PREFIX . "_forum_cats c ON c.id=t.cat_id
                      WHERE {$w}

@@ -18,7 +18,8 @@ if (empty($forum_cfg["enable_statistics"])) {
 
 $P = PREFIX;
 $U = USERPREFIX;
-$__stats_access = forum_cat_access_where("c");
+$__stats_cat_access = forum_cat_access_where("c");
+$__stats_access = $__stats_cat_access . " AND " . forum_topic_access_where("t");
 
 $metatags['title'] = ($lang['forum_stats_title'] ?? "Forum İstatistikleri") . " - " . $forum_title;
 $forum_speedbar[$config['http_home_url'] . 'forum/'] = $lang['forum_breadcrumb_forum'];
@@ -30,20 +31,20 @@ $forum_speedbar[''] = $lang['forum_stats_title'] ?? "Forum İstatistikleri";
 $r = $db->super_query("SELECT COUNT(*) AS c FROM {$P}_forum_topics t INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE t.is_deleted=0 AND t.is_approved=1 AND {$__stats_access}");
 $tot_topics = intval($r['c']);
 
-$r = $db->super_query("SELECT COUNT(*) AS c FROM {$P}_forum_posts p INNER JOIN {$P}_forum_topics t ON t.id=p.topic_id INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE p.is_deleted=0 AND p.is_approved=1 AND {$__stats_access}");
-$tot_posts = intval($r['c']);
+$r = $db->super_query("SELECT COUNT(*) AS c FROM {$P}_forum_posts p INNER JOIN {$P}_forum_topics t ON t.id=p.topic_id INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND {$__stats_access}");
+$tot_posts = intval($r['c'] ?? 0);
 
 $r = $db->super_query("SELECT COUNT(*) AS c FROM {$U}_users");
-$tot_users = intval($r['c']);
+$tot_users = intval($r['c'] ?? 0);
 
 $r = $db->super_query("SELECT COUNT(*) AS c FROM {$P}_forum_topics t INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE t.is_deleted=0 AND t.is_approved=1 AND DATE(t.date)=CURDATE() AND {$__stats_access}");
-$today_topics = intval($r['c']);
+$today_topics = intval($r['c'] ?? 0);
 
-$r = $db->super_query("SELECT COUNT(*) AS c FROM {$P}_forum_posts p INNER JOIN {$P}_forum_topics t ON t.id=p.topic_id INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE p.is_deleted=0 AND p.is_approved=1 AND DATE(p.date)=CURDATE() AND {$__stats_access}");
-$today_posts = intval($r['c']);
+$r = $db->super_query("SELECT COUNT(*) AS c FROM {$P}_forum_posts p INNER JOIN {$P}_forum_topics t ON t.id=p.topic_id INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND DATE(p.date)=CURDATE() AND {$__stats_access}");
+$today_posts = intval($r['c'] ?? 0);
 
 // Günlük ortalama mesaj
-$first = $db->super_query("SELECT MIN(p.date) AS d FROM {$P}_forum_posts p INNER JOIN {$P}_forum_topics t ON t.id=p.topic_id INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE p.is_deleted=0 AND {$__stats_access}");
+$first = $db->super_query("SELECT MIN(p.date) AS d FROM {$P}_forum_posts p INNER JOIN {$P}_forum_topics t ON t.id=p.topic_id INNER JOIN {$P}_forum_cats c ON c.id=t.cat_id WHERE p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND {$__stats_access}");
 $days = 1;
 if (!empty($first['d'])) {
     $d = strtotime($first['d']);
@@ -66,26 +67,27 @@ if (!empty($newest['user_id'])) {
 // -------------------------------------------------
 $cats = [];
 $db->query(
-    "SELECT c.id, c.name, c.alt_name, c.parent_id FROM {$P}_forum_cats c WHERE {$__stats_access} ORDER BY c.parent_id ASC, c.posi ASC",
+    "SELECT c.id, c.name, c.alt_name, c.parent_id FROM {$P}_forum_cats c WHERE {$__stats_cat_access} ORDER BY c.parent_id ASC, c.posi ASC",
 );
 while ($c = $db->get_row()) {
     $cats[] = $c;
 }
 
+$__stats_topic_only = forum_topic_access_where("t");
 $cat_rows = '';
 foreach ($cats as $c) {
     $cid = intval($c['id']);
 
     $tc = $db->super_query(
-        "SELECT COUNT(*) AS c FROM {$P}_forum_topics WHERE cat_id='{$cid}' AND is_deleted=0 AND is_approved=1",
+        "SELECT COUNT(*) AS c FROM {$P}_forum_topics t WHERE t.cat_id='{$cid}' AND t.is_deleted=0 AND t.is_approved=1 AND {$__stats_topic_only}",
     );
     $pc = $db->super_query(
         "SELECT COUNT(*) AS c FROM {$P}_forum_posts p
          INNER JOIN {$P}_forum_topics t ON t.id = p.topic_id
-         WHERE t.cat_id='{$cid}' AND p.is_deleted=0 AND p.is_approved=1",
+         WHERE t.cat_id='{$cid}' AND t.is_deleted=0 AND t.is_approved=1 AND p.is_deleted=0 AND p.is_approved=1 AND {$__stats_topic_only}",
     );
     $lp = $db->super_query(
-        "SELECT MAX(last_post_date) AS d FROM {$P}_forum_topics WHERE cat_id='{$cid}' AND is_deleted=0 AND is_approved=1",
+        "SELECT MAX(t.last_post_date) AS d FROM {$P}_forum_topics t WHERE t.cat_id='{$cid}' AND t.is_deleted=0 AND t.is_approved=1 AND {$__stats_topic_only}",
     );
 
     $name   = htmlspecialchars(stripslashes((string) $c['name']), ENT_QUOTES, 'UTF-8');
@@ -116,7 +118,7 @@ $db->query(
      INNER JOIN {$P}_forum_topics t ON t.id = p.topic_id
      INNER JOIN {$P}_forum_cats c ON c.id = t.cat_id
      INNER JOIN {$U}_users u ON u.user_id = p.user_id
-     WHERE p.is_deleted=0 AND p.is_approved=1 AND p.user_id > 0 AND {$__stats_access}
+     WHERE p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND p.user_id > 0 AND {$__stats_access}
      GROUP BY p.user_id
      ORDER BY cnt DESC
      LIMIT 10",

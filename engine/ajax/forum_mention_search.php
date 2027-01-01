@@ -9,24 +9,27 @@
 */
 if( !defined( 'DATALIFEENGINE' ) ) die( "Hacking attempt!" );
 
+include_once DLEPlugins::Check(ENGINE_DIR . '/modules/forum/permission_helpers.php');
 header('Content-Type: application/json; charset=utf-8');
+
+if (!forum_is_plugin_active()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'users' => []]);
+    exit;
+}
 
 if (!$is_logged) {
     echo json_encode(['success' => false, 'users' => []]);
     exit;
 }
-if (!isset($_POST['user_hash']) || $_POST['user_hash'] !== $dle_login_hash) {
+$req_hash = (string) ($_POST['user_hash'] ?? '');
+if ($req_hash === '' || !hash_equals((string) $dle_login_hash, $req_hash)) {
     echo json_encode(['success' => false, 'users' => []]);
     exit;
 }
 
-// Forum ayarları
-$forum_cfg = [];
-$db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
-while ($row = $db->get_row()) {
-    $forum_cfg[$row["name"]] = stripslashes($row["value"]);
-}
-if (isset($forum_cfg['enable_mentions']) && !intval($forum_cfg['enable_mentions'])) {
+$forum_cfg = forum_get_settings(['enable_mentions' => 1]);
+if (empty($forum_cfg['enable_mentions'])) {
     echo json_encode(['success' => false, 'users' => []]);
     exit;
 }
@@ -48,7 +51,7 @@ $users = [];
 $db->query(
     "SELECT user_id, name, foto FROM " .
         USERPREFIX .
-        "_users WHERE name LIKE '{$like}%' ORDER BY name ASC LIMIT 8",
+        "_users WHERE name LIKE '{$like}%' AND banned != 'yes' ORDER BY name ASC LIMIT 8",
 );
 while ($r = $db->get_row()) {
     $name = stripslashes((string) $r['name']);

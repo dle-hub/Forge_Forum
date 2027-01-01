@@ -25,13 +25,13 @@ $subaction = isset($_REQUEST["subaction"]) ? totranslit($_REQUEST["subaction"]) 
 // POST: TOPLU İŞLEMLER (MASS ACTIONS)
 // -------------------------------------------------
 if (isset($_POST["mass_action_submit"])) {
-    if ($_POST["user_hash"] !== $dle_login_hash) {
+    if (empty($_POST["user_hash"]) || !hash_equals((string) $dle_login_hash, (string) $_POST["user_hash"])) {
         msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']);
         return;
     }
 
-    $selected_topics = $_POST["selected_topics"];
-    $mass_action = totranslit($_POST["mass_action"]);
+    $selected_topics = $_POST["selected_topics"] ?? [];
+    $mass_action = totranslit($_POST["mass_action"] ?? "");
 
     if (empty($selected_topics) || !is_array($selected_topics)) {
         msg("error", $lang['forum_error_title'], $lang['forum_topic_mass_no_select']);
@@ -78,8 +78,20 @@ if (isset($_POST["mass_action_submit"])) {
         $db->query("UPDATE " . PREFIX . "_forum_topics SET cat_id = '{$target_cat}' WHERE id IN ($ids_string)");
         msg("success", $lang['forum_set_success_title'], $lang['forum_topic_mass_moved'], "?mod=forum&action=topics");
     } elseif ($mass_action == "delete") {
-        $db->query("DELETE FROM " . PREFIX . "_forum_topics WHERE id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_likes WHERE post_id IN (SELECT id FROM " . PREFIX . "_forum_posts WHERE topic_id IN ($ids_string))");
+        $db->query("DELETE FROM " . PREFIX . "_forum_edit_history WHERE post_id IN (SELECT id FROM " . PREFIX . "_forum_posts WHERE topic_id IN ($ids_string))");
+        $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id IN (SELECT id FROM " . PREFIX . "_forum_polls WHERE topic_id IN ($ids_string))");
+        $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE poll_id IN (SELECT id FROM " . PREFIX . "_forum_polls WHERE topic_id IN ($ids_string))");
+        $db->query("DELETE FROM " . PREFIX . "_forum_polls WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_topic_tags WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_subs WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_notifs WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_readlog WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_viewing WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_topic_ratings WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_drafts WHERE topic_id IN ($ids_string)");
         $db->query("DELETE FROM " . PREFIX . "_forum_posts WHERE topic_id IN ($ids_string)");
+        $db->query("DELETE FROM " . PREFIX . "_forum_topics WHERE id IN ($ids_string)");
         msg("success", $lang['forum_set_success_title'], $lang['forum_topic_mass_deleted'], "?mod=forum&action=topics");
     }
     return;
@@ -89,7 +101,7 @@ if (isset($_POST["mass_action_submit"])) {
 // POST: TEKİL DÜZENLEME KAYDET (SAVE SINGLE TOPIC)
 // -------------------------------------------------
 if (isset($_POST["save_topic"]) && $id > 0) {
-    if ($_POST["user_hash"] !== $dle_login_hash) {
+    if (empty($_POST["user_hash"]) || !hash_equals((string) $dle_login_hash, (string) $_POST["user_hash"])) {
         msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']);
         return;
     }
@@ -112,8 +124,8 @@ if (isset($_POST["save_topic"]) && $id > 0) {
     $is_deleted = isset($_POST["is_deleted"]) ? 1 : 0;
 
     $author_name = $db->safesql(trim($_POST["author"] ?? ""));
-    $user_row = $db->super_query("SELECT user_id FROM " . PREFIX . "_users WHERE name='{$author_name}'");
-    $user_id = $user_row["user_id"] ? intval($user_row["user_id"]) : 0;
+    $user_row = $db->super_query("SELECT user_id FROM " . USERPREFIX . "_users WHERE name='{$author_name}'");
+    $user_id = !empty($user_row["user_id"]) ? intval($user_row["user_id"]) : 0;
 
     if (empty($title)) {
         msg("error", $lang['forum_error_title'], $lang['forum_topic_empty_title']);
@@ -180,7 +192,7 @@ if (isset($_POST["save_topic"]) && $id > 0) {
         }
         $safe_question = $db->safesql($poll_question);
         
-        if ($existing_poll['id']) {
+        if (!empty($existing_poll['id'])) {
             $poll_id = intval($existing_poll['id']);
             $db->query("UPDATE " . PREFIX . "_forum_polls SET
                 question = '{$safe_question}',
@@ -189,18 +201,30 @@ if (isset($_POST["save_topic"]) && $id > 0) {
                 end_date = {$end_date},
                 is_closed = '{$poll_is_closed}'
                 WHERE id = '{$poll_id}'");
-                
-            // Seçenekleri yenile
-            $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE poll_id = '{$poll_id}'");
-            $options_arr = explode("\n", $poll_options_str);
-            $posi = 0;
-            foreach ($options_arr as $opt) {
-                $opt = trim($opt);
-                if (empty($opt)) continue;
+
+            // Mevcut oyları koruyarak seçenekleri güncelle
+            $existing_options = [];
+            $db->query("SELECT id, votes FROM " . PREFIX . "_forum_poll_options WHERE poll_id = '{$poll_id}' ORDER BY posi ASC, id ASC");
+            while ($eo = $db->get_row()) {
+                $existing_options[] = $eo;
+            }
+            $options_arr = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $poll_options_str)), 'strlen'));
+            foreach ($options_arr as $posi => $opt) {
                 $safe_opt = $db->safesql($opt);
-                $db->query("INSERT INTO " . PREFIX . "_forum_poll_options (poll_id, text, votes, posi) 
-                            VALUES ('{$poll_id}', '{$safe_opt}', 0, '{$posi}')");
-                $posi++;
+                if (isset($existing_options[$posi])) {
+                    $oid = intval($existing_options[$posi]['id']);
+                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET text = '{$safe_opt}', posi = '{$posi}' WHERE id = '{$oid}'");
+                } else {
+                    $db->query("INSERT INTO " . PREFIX . "_forum_poll_options (poll_id, text, votes, posi)
+                                VALUES ('{$poll_id}', '{$safe_opt}', 0, '{$posi}')");
+                }
+            }
+            for ($i = count($options_arr); $i < count($existing_options); $i++) {
+                $oid = intval($existing_options[$i]['id']);
+                if (intval($existing_options[$i]['votes']) === 0) {
+                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id = '{$poll_id}' AND option_id = '{$oid}'");
+                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id = '{$oid}'");
+                }
             }
         } else {
             // Yeni anket ekle
@@ -415,9 +439,6 @@ if ($subaction == "edit" && $id > 0) {
                         }
                         </script>
                         <?php
-                        @ini_set('display_errors', 1);
-                        @error_reporting(E_ALL);
-                        
                         global $lang, $member_id, $user_group, $config, $forum_cfg, $wysiwyg, $onload_scripts;
                         
                         if (!is_array($lang)) $lang = [];
@@ -685,17 +706,17 @@ while ($row = $db->get_row()) {
     $entries .= '<td class="cursor-pointer" onclick="document.location=\'' . $edit_url . '\';">';
     $entries .= $badges . '<a href="' . $edit_url . '" style="font-weight:600; color:#1e293b;">' . $title . '</a>';
     $entries .= '</td>';
-    $entries .= '<td class="hidden-xs text-center"><a href="' . $frontend_url . '" target="_blank" class="tip" title="' . $lang['forum_topic_view_site'] . '">' . number_format($row["views"]) . '</a></td>';
+    $entries .= '<td class="hidden-xs text-center"><a href="' . htmlspecialchars($frontend_url, ENT_QUOTES, "UTF-8") . '" target="_blank" class="tip" title="' . $lang['forum_topic_view_site'] . '">' . number_format($row["views"]) . '</a></td>';
     $entries .= '<td class="hidden-xs text-center">' . number_format($row["replies"]) . '</td>';
     $entries .= '<td class="text-center">' . $approve_icon . '</td>';
     $entries .= '<td class="hidden-xs text-center">' . htmlspecialchars($row["cat_name"] ?: $lang['forum_topic_unknown'], ENT_QUOTES, "UTF-8") . '</td>';
-    $entries .= '<td class="hidden-xs hidden-sm"><a href="?mod=editusers&action=edituser&user=' . urlencode($row["author_name"]) . '" target="_blank">' . htmlspecialchars($row["author_name"] ?: $lang['forum_topic_guest'], ENT_QUOTES, "UTF-8") . '</a></td>';
+    $entries .= '<td class="hidden-xs hidden-sm"><a href="?mod=editusers&action=edituser&user=' . urlencode((string) ($row["author_name"] ?? "")) . '" target="_blank">' . htmlspecialchars($row["author_name"] ?: $lang['forum_topic_guest'], ENT_QUOTES, "UTF-8") . '</a></td>';
     $entries .= '<td style="text-align: center"><input name="selected_topics[]" value="' . $row["id"] . '" type="checkbox" class="icheck"></td>';
     $entries .= '</tr>';
 }
 
 // Toplam sayı
-$total_row = $db->super_query("SELECT COUNT(*) as count FROM " . PREFIX . "_forum_topics t LEFT JOIN " . PREFIX . "_users u ON u.user_id = t.user_id " . $where_clause);
+$total_row = $db->super_query("SELECT COUNT(*) as count FROM " . PREFIX . "_forum_topics t LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = t.user_id " . $where_clause);
 $all_topics_count = intval($total_row["count"]);
 
 // Arama modali ve şablonu

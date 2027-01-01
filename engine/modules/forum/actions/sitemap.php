@@ -48,11 +48,12 @@ while ($c = $db->get_row()) {
     ];
 }
 
-// Konular
+// Konular — sitemap her zaman misafir (grup 5) bakışıyla üretilir (kategori + konu erişimi).
+$sitemap_topic_access = forum_topic_access_where("t", 5);
 $db->query(
     "SELECT t.id, t.alt_name, t.last_post_date, t.date FROM " . PREFIX . "_forum_topics t
      INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
-     WHERE t.is_deleted=0 AND t.is_approved=1 AND {$sitemap_access}
+     WHERE t.is_deleted=0 AND t.is_approved=1 AND {$sitemap_access} AND {$sitemap_topic_access}
      ORDER BY t.last_post_date DESC
      LIMIT {$limit}",
 );

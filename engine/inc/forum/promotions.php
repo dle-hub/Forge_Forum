@@ -19,19 +19,20 @@ $subaction = isset($_REQUEST['subaction']) ? totranslit($_REQUEST['subaction']) 
 
 // SIL
 if ( $subaction == 'delete' && $promo_id > 0 ) {
-    if ( $_REQUEST['user_hash'] !== $dle_login_hash ) { msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']); return; }
+    if ( empty($_REQUEST['user_hash']) || !hash_equals((string) $dle_login_hash, (string) $_REQUEST['user_hash']) ) { msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']); return; }
     $db->query( "DELETE FROM " . PREFIX . "_forum_promotions WHERE id='{$promo_id}'" );
     msg("success", $lang['forum_set_success_title'], $lang['forum_promo_deleted'], "?mod=forum&action=promotions"); return;
 }
 
 // KAYDET
 if ( isset($_POST['save_promo']) ) {
-    if ( $_POST['user_hash'] !== $dle_login_hash ) { msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']); return; }
-    $min_pts   = intval($_POST['min_points']);
-    $min_posts = intval($_POST['min_posts']);
-    $from_grp  = intval($_POST['from_group']);
-    $to_grp    = intval($_POST['to_group']);
-    if($to_grp <= 0){ msg("error", $lang['forum_error_title'], $lang['forum_promo_err_target']); return; }
+    if ( empty($_POST['user_hash']) || !hash_equals((string) $dle_login_hash, (string) $_POST['user_hash']) ) { msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']); return; }
+    $min_pts   = max(0, intval($_POST['min_points'] ?? 0));
+    $min_posts = max(0, intval($_POST['min_posts'] ?? 0));
+    $from_grp  = intval($_POST['from_group'] ?? 0);
+    $to_grp    = intval($_POST['to_group'] ?? 0);
+    // Güvenlik: Yönetici grubuna (1) otomatik terfi kuralı engellenir
+    if($to_grp <= 1){ msg("error", $lang['forum_error_title'], $lang['forum_promo_err_target']); return; }
 
     if($promo_id > 0){
         $db->query( "UPDATE " . PREFIX . "_forum_promotions SET min_points='{$min_pts}', min_posts='{$min_posts}', from_group='{$from_grp}', to_group='{$to_grp}' WHERE id='{$promo_id}'" );
@@ -51,12 +52,12 @@ $db->query( "SELECT * FROM " . PREFIX . "_forum_promotions ORDER BY min_points A
 while($row=$db->get_row()) $promos[] = $row;
 
 $groups = array();
-$db->query( "SELECT id, group_name FROM " . PREFIX . "_usergroups ORDER BY id ASC" );
+$db->query( "SELECT id, group_name FROM " . USERPREFIX . "_usergroups ORDER BY id ASC" );
 while($row=$db->get_row()) $groups[] = $row;
 
 function grpDropdown($groups,$sel=0){
-    $o='<option value="0">' . $GLOBALS['lang']['forum_promo_select'] . '</option>';
-    foreach($groups as $g){ $s=($g['id']==$sel)?' selected':''; $o.='<option value="'.$g['id'].'"'.$s.'>'.$g['group_name'].'</option>'; }
+    $o='<option value="0">' . htmlspecialchars((string) $GLOBALS['lang']['forum_promo_select'], ENT_QUOTES, 'UTF-8') . '</option>';
+    foreach($groups as $g){ $s=($g['id']==$sel)?' selected':''; $o.='<option value="'.intval($g['id']).'"'.$s.'>'.htmlspecialchars((string) $g['group_name'], ENT_QUOTES, 'UTF-8').'</option>'; }
     return $o;
 }
 ?>

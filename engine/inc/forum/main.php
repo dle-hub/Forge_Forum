@@ -104,9 +104,9 @@ if (!function_exists("forum_http_get")) {
             $ch = curl_init();
             curl_setopt($ch, CURLOPT_URL, $url);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 6);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
             curl_setopt(
                 $ch,
@@ -124,12 +124,12 @@ if (!function_exists("forum_http_get")) {
         if (preg_match("/1|yes|on|true/i", ini_get("allow_url_fopen"))) {
             $ctx = stream_context_create([
                 "http" => [
-                    "timeout" => 15,
+                    "timeout" => 6,
                     "header" => "User-Agent: Forge-Forum-Update-Check/1.0\r\n",
                 ],
                 "ssl" => [
-                    "verify_peer" => false,
-                    "verify_peer_name" => false,
+                    "verify_peer" => true,
+                    "verify_peer_name" => true,
                 ],
             ]);
             $data = @file_get_contents($url, false, $ctx);
@@ -223,7 +223,18 @@ if ($plugin_info) {
     }
 }
 
-$remote_data = forum_fetch_release_json($forum_upgrade_url);
+$update_cache_file = ENGINE_DIR . "/cache/system/forum_update_check.json";
+$force_recheck = !empty($_GET["recheck"]);
+$remote_data = false;
+if (!$force_recheck && is_file($update_cache_file) && (time() - filemtime($update_cache_file)) < 21600) {
+    $remote_data = @file_get_contents($update_cache_file);
+}
+if ($remote_data === false || $remote_data === "") {
+    $remote_data = forum_fetch_release_json($forum_upgrade_url);
+    if ($remote_data) {
+        @file_put_contents($update_cache_file, $remote_data);
+    }
+}
 if ($remote_data) {
     $remote = json_decode(trim($remote_data), true);
     if (is_array($remote) && !empty($remote["version"])) {
@@ -238,7 +249,8 @@ if ($remote_data) {
         ) {
             $forum_update["available"] = true;
             $forum_update["version"] = $forum_update["remote_version"];
-            $forum_update["url"] = trim($remote["url"] ?? "");
+            $raw_upd_url = trim((string) ($remote["url"] ?? ""));
+            $forum_update["url"] = preg_match('#^https://#i', $raw_upd_url) ? $raw_upd_url : "";
         }
     } else {
         $forum_update["error"] = "invalid_json";
@@ -279,7 +291,7 @@ $row = $db->super_query(
 $stats["posts"] = intval($row["cnt"]);
 
 // Toplam kullanıcı (DLE users tablosundan)
-$row = $db->super_query("SELECT COUNT(*) AS cnt FROM " . PREFIX . "_users");
+$row = $db->super_query("SELECT COUNT(*) AS cnt FROM " . USERPREFIX . "_users");
 $stats["users"] = intval($row["cnt"]);
 
 // Son 24 saatte açılan konu

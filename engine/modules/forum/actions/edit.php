@@ -24,21 +24,23 @@ if( !$is_logged ) {
 $post_id = $f_post_id;
 if( !$post_id && isset($_GET['post_id']) ) $post_id = intval( $_GET['post_id'] );
 if( !$post_id && isset($_POST['post_id']) ) $post_id = intval( $_POST['post_id'] );
+if( !$post_id && isset($_GET['id']) ) $post_id = intval( $_GET['id'] );
 if( !$post_id ) { msgbox($lang['forum_err_title'],$lang['forum_edit_invalid_post']); return; }
 
-$post = $db->super_query( "SELECT p.*, t.title AS topic_title, t.alt_name AS topic_alt, t.is_locked, t.cat_id AS topic_cat_id, t.prefix_id AS topic_prefix_id
+$post = $db->super_query( "SELECT p.*, t.title AS topic_title, t.alt_name AS topic_alt, t.is_locked, t.is_deleted AS topic_deleted, t.is_approved AS topic_approved, t.access AS topic_access, t.cat_id AS topic_cat_id, t.prefix_id AS topic_prefix_id, c.permissions AS cat_permissions
     FROM " . PREFIX . "_forum_posts p
     LEFT JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
+    LEFT JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
     WHERE p.id = '{$post_id}'" );
 
-if( !$post || !$post['id'] ) { msgbox($lang['forum_err_title'],$lang['forum_edit_post_not_found']); return; }
-if( $post['is_deleted'] )  { msgbox($lang['forum_err_title'],$lang['forum_edit_post_deleted']); return; }
+if( !$post || empty($post['id']) ) { msgbox($lang['forum_err_title'],$lang['forum_edit_post_not_found']); return; }
+if( !empty($post['is_deleted']) || !empty($post['topic_deleted']) )  { msgbox($lang['forum_err_title'],$lang['forum_edit_post_deleted']); return; }
 
 $tid = intval( $post['topic_id'] );
 
 // EKLENTİ: Konunun ilk mesajı mı kontrol et (Is this the first post of the topic?)
 $first_post = $db->super_query("SELECT id FROM " . PREFIX . "_forum_posts WHERE topic_id = '{$tid}' ORDER BY id ASC LIMIT 1");
-$is_first_post = (intval($first_post['id']) === intval($post_id));
+$is_first_post = (intval($first_post['id'] ?? 0) === intval($post_id));
 
 // Yetki: mesaj sahibi, admin/mod veya kategori moderatörü
 $is_owner = ( intval($post['user_id']) === intval($member_id['user_id']) );
@@ -49,7 +51,20 @@ if ( !$is_mod && $is_logged && !empty($forum_cfg['enable_topic_edit_mods']) && f
 }
 $can_mod_edit = $is_mod || $is_cat_mod;
 
+// Kategori ve konu erişim kontrolü
+if ( !forum_cat_access_allowed($post['cat_permissions'] ?? '') ) {
+    msgbox( $lang['forum_access_denied'], $lang['forum_cat_no_perm'] );
+    return;
+}
 if ( !$can_mod_edit ) {
+    if ( !forum_topic_access_allowed($post['topic_access'] ?? '') || !forum_topic_can_reply($post['topic_access'] ?? '') ) {
+        msgbox( $lang['forum_access_denied'], $lang['forum_edit_no_perm'] );
+        return;
+    }
+    if ( !empty($post['is_locked']) || empty($post['topic_approved']) ) {
+        msgbox( $lang['forum_access_denied'], $lang['forum_edit_no_perm'] );
+        return;
+    }
     if ( !$is_owner ) {
         msgbox( $lang['forum_access_denied'], $lang['forum_edit_no_perm'] );
         return;
@@ -130,8 +145,12 @@ if( isset( $_POST['submit_edit'] ) ) {
             msgbox($lang['forum_err_title'], $lang['forum_edit_invalid_cat']);
             return;
         }
-        $cat_check = $db->super_query("SELECT id FROM " . PREFIX . "_forum_cats WHERE id='{$new_cat_id}'");
-        if (empty($cat_check['id'])) {
+        $cat_check = $db->super_query("SELECT id, permissions FROM " . PREFIX . "_forum_cats WHERE id='{$new_cat_id}'");
+        if (
+            empty($cat_check['id']) ||
+            !forum_cat_access_allowed($cat_check['permissions'] ?? '') ||
+            (!$is_mod && $new_cat_id !== intval($post['topic_cat_id']) && !forum_user_is_cat_mod(intval($member_id['user_id']), $new_cat_id))
+        ) {
             $new_cat_id = intval($post['topic_cat_id']);
         }
         
@@ -162,10 +181,14 @@ if( isset( $_POST['submit_edit'] ) ) {
         $tags_str = trim($_POST['tags'] ?? '');
         if (!empty($tags_str)) {
             $tags_arr = explode(',', $tags_str);
+            $seen_tags = [];
             foreach ($tags_arr as $tname) {
                 $tname = trim($tname);
                 if (empty($tname)) continue;
-                $talt = $db->safesql(totranslit($tname));
+                $talt_raw = totranslit($tname);
+                if ($talt_raw === '' || isset($seen_tags[$talt_raw])) continue;
+                $seen_tags[$talt_raw] = true;
+                $talt = $db->safesql($talt_raw);
                 $tname_safe = $db->safesql($tname);
                 
                 $db->query("INSERT INTO " . PREFIX . "_forum_tags (name, alt_name, topic_count) 
@@ -187,8 +210,8 @@ if( isset( $_POST['submit_edit'] ) ) {
 
         // Anket güncelleme veya ekleme (Poll update or insert)
         // NOT: Mevcut seçenekler silinip yeniden oluşturulmaz; oylar korunur.
-        $poll_question = trim($_POST['poll_question'] ?? '');
-        $poll_options_str = trim($_POST['poll_options'] ?? '');
+        $poll_question = !empty($forum_cfg['enable_polls']) ? trim($_POST['poll_question'] ?? '') : '';
+        $poll_options_str = !empty($forum_cfg['enable_polls']) ? trim($_POST['poll_options'] ?? '') : '';
         $existing_poll = $db->super_query("SELECT id FROM " . PREFIX . "_forum_polls WHERE topic_id = '{$tid}'");
         
         if (!empty($poll_question) && !empty($poll_options_str)) {
@@ -299,24 +322,23 @@ if ($forum_cfg["editor_enabled"]) {
     include_once DLEPlugins::Check(ENGINE_DIR . "/editor/forum.php");
     
     // textarea'ya gomulen HTML, </textarea> breakout XSS'ine karsi escape edilmeli
-    $post_val = forum_prepare_editor_content($post["text"]);
+    $post_val = htmlspecialchars(forum_prepare_editor_content($post["text"]), ENT_QUOTES, "UTF-8");
     
     $wysiwyg = str_replace('></textarea>', '>' . $post_val . '</textarea>', $wysiwyg);
-    $tpl->set("{forum_editor}", $wysiwyg);
+    $forum_editor_html = $wysiwyg;
 } else {
     // Editör kapaliysa duz BBCode goster
     $post_val = htmlspecialchars(stripslashes($post['text']), ENT_QUOTES, 'UTF-8');
-    $tpl->set(
-        "{forum_editor}",
-        '<textarea name="text" id="forum-editor" rows="10" class="w-full border border-gray-300 rounded-lg p-3 text-sm">' . $post_val . '</textarea>',
-    );
+    $forum_editor_html = '<textarea name="text" id="forum-editor" rows="10" class="w-full border border-gray-300 rounded-lg p-3 text-sm">' . $post_val . '</textarea>';
 }
 
 $metatags['title'] = sprintf($lang['forum_edit_title'], $forum_title);
 $tpl->load_template( 'forum/edit.tpl' );
 forum_set_ui_lang($tpl, $lang);
+$tpl->set( '{forum_editor}', $forum_editor_html );
 $tpl->set( '{post_id}', $post_id );
 $tpl->set( '{topic_id}', $tid );
+$tpl->set( '{topic_alt}', htmlspecialchars((string) ($post['topic_alt'] ?? ''), ENT_QUOTES, 'UTF-8') );
 $tpl->set( '{post_text}', htmlspecialchars(stripslashes($post['text']), ENT_QUOTES, 'UTF-8') );
 $tpl->set( '{topic_title}', htmlspecialchars( stripslashes( $post['topic_title'] ), ENT_QUOTES, 'UTF-8' ) );
 $tpl->set( '{dle_login_hash}', $dle_login_hash );

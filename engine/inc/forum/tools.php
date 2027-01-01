@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /*
 =====================================================
  Forge Forum Engine — Bakım ve Senkronizasyon

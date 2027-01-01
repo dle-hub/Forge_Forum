@@ -51,11 +51,11 @@ $db->query(
         PREFIX .
         "_forum_reports r
     LEFT JOIN " .
-        PREFIX .
+        USERPREFIX .
         "_users rep ON rep.user_id = r.reporter_id
     LEFT JOIN " .
-        PREFIX .
-        "_users `mod` ON mod.user_id = r.mod_id
+        USERPREFIX .
+        "_users `mod` ON `mod`.user_id = r.mod_id
     LEFT JOIN " .
         PREFIX .
         "_forum_topics t ON t.id = r.target_id AND r.target_type='topic'
@@ -96,24 +96,24 @@ function rptPagination($total, $page, $perpage, $tab)
 ?>
 
 <script>
-var dle_root = '<?php echo $config["http_home_url"]; ?>';
+var dle_root = <?php echo json_encode((string) $config["http_home_url"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 function reportAction(action, id, extra) {
     var msgs = {
-        resolve1: '<?php echo $lang['forum_rep_resolve1']; ?>',
-        resolve2: '<?php echo $lang['forum_rep_resolve2']; ?>',
-        trash_content: '<?php echo $lang['forum_rep_trash']; ?>'
+        resolve1: <?php echo json_encode((string) ($lang['forum_rep_resolve1'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+        resolve2: <?php echo json_encode((string) ($lang['forum_rep_resolve2'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+        trash_content: <?php echo json_encode((string) ($lang['forum_rep_trash'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>
     };
-    var key = action + (extra||'');
-    var msg = msgs[key] || '<?php echo $lang['forum_rep_def_conf']; ?>';
+    var key = action + (extra || '');
+    var msg = msgs[key] || <?php echo json_encode((string) ($lang['forum_rep_def_conf'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
-    DLEconfirm(msg, '<?php echo $lang['forum_trash_confirm']; ?>', function(){
-        var data = { action: action, id: id, user_hash: '<?php echo $dle_login_hash; ?>' };
+    DLEconfirm(msg, <?php echo json_encode((string) ($lang['forum_trash_confirm'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>, function(){
+        var data = { action: action, id: id, user_hash: <?php echo json_encode((string) $dle_login_hash, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?> };
         if(extra) data.status = extra;
 
         $.post(dle_root + 'index.php?controller=ajax&mod=forum_reports', data, function(res){
-            if(res.success){ DLEPush.info(res.message); setTimeout(function(){ location.reload(); },800); }
-            else DLEPush.error(res.error||'<?php echo $lang['forum_trash_err']; ?>');
-        },'json');
+            if(res.success){ DLEPush.info(res.message); setTimeout(function(){ location.reload(); }, 800); }
+            else DLEPush.error(res.error || <?php echo json_encode((string) ($lang['forum_trash_err'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
+        }, 'json');
     });
 }
 </script>
@@ -164,15 +164,15 @@ function reportAction(action, id, extra) {
                     ? $lang['forum_rep_lbl_topic'] . " #" . $r["target_id"]
                     : $lang['forum_rep_lbl_post'] . " #" . $r["target_id"];
                 $targetText = $isTopic
-                    ? $r["topic_title"]
-                    : strip_tags($r["post_text"]);
-                $targetUrl = $isTopic
+                    ? (string) ($r["topic_title"] ?? "")
+                    : strip_tags((string) ($r["post_text"] ?? ""));
+                $targetUrl = htmlspecialchars((string) ($isTopic
                     ? forum_admin_topic_url($r["target_id"])
                     : forum_admin_topic_url(
                         $r["post_topic_id"],
                         "",
                         $r["target_id"],
-                    );
+                    )), ENT_QUOTES, "UTF-8");
                 $statusLabel =
                     $r["status"] == 1
                         ? '<span class="label label-success">' . $lang['forum_rep_solved'] . '</span>'

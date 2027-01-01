@@ -6,21 +6,23 @@
  URL: index.php?controller=ajax&mod=forum_upload
 =====================================================
 */
-if( !defined( 'DATALIFEENGINE' ) ) die( "Hacking attempt!" );
+if (!defined('DATALIFEENGINE')) die("Hacking attempt!");
 
-// Dil dosyasını yükle (AJAX isteklerinde forum.lng bootstrap'ta yüklenmeyebilir)
+include_once DLEPlugins::Check(ENGINE_DIR . '/modules/forum/permission_helpers.php');
+
+if (!forum_is_plugin_active()) {
+    header('Content-Type: application/json; charset=utf-8');
+    http_response_code(403);
+    echo json_encode(['error' => 'Plugin disabled', 'status' => 'error', 'message' => 'Plugin disabled']);
+    exit;
+}
+
+// Dil dosyasını DLE 22 DLELanguage mimarisine göre yükle
 if (!is_array($lang)) {
     $lang = [];
 }
-$forum_lang_dir = $config['langs'] ? totranslit($config['langs']) : 'Turkish';
-$_fup_forum_lng = ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng';
-if (!file_exists($_fup_forum_lng)) {
-    $_fup_forum_lng = ROOT_DIR . '/language/Turkish/forum.lng';
-}
-if (file_exists($_fup_forum_lng)) {
-    include $_fup_forum_lng;
-}
-unset($_fup_forum_lng);
+$forum_lang_dir = forum_resolve_lang_dir(false);
+forum_load_lang(false);
 
 // Upload modalı DLE adminpanel.lng anahtarlarını kullanır (mod=upload admin modülünde yüklenir)
 $forum_upload_lang_keys = [
@@ -40,7 +42,7 @@ $forum_upload_lang_keys = [
     'media_upload_st4', 'media_upload_st5', 'media_upload_st11', 'media_upload_st12', 'media_upload_st13',
     'images_uptitle', 'bb_t_up',
 ];
-$forum_admin_lng = ROOT_DIR . '/language/' . $forum_lang_dir . '/adminpanel.lng';
+$forum_admin_lng = DLEPlugins::Check(ROOT_DIR . '/language/' . $forum_lang_dir . '/adminpanel.lng');
 if (file_exists($forum_admin_lng)) {
     $lang_before_upload = $lang;
     include $forum_admin_lng;
@@ -92,70 +94,48 @@ if (!$_fup_logged) {
 }
 $is_logged = $_fup_logged;
 
-// 2. Veritabanı tablosu (kurulumda da oluşturulur; dosya yüklenmeden mesaj atılırsa failsafe)
+// 2. Editör yardımcıları ve önbellekli forum ayarları
 include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/editor_helpers.php");
-forum_ensure_uploads_table();
 
-// 3. Forum Ayarlarını Çek
-$forum_cfg = [];
-$db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
-while ($row = $db->get_row()) {
-    $forum_cfg[$row["name"]] = stripslashes($row["value"]);
-}
-
-$forum_cfg = array_merge([
+$forum_cfg = forum_get_settings([
     "max_attachment_mb" => "5",
     "allowed_filetypes" => "jpg,jpeg,png,gif,webp,pdf,zip,rar",
     "upload_groups" => "1,2,3,4",
+    "editor_upload_groups" => "1,2,3",
     "upload_min_posts" => "0",
     "upload_max_per_day" => "5",
-], $forum_cfg);
+]);
 
-// 4. Üye Grubu Yetki Kontrolü
-$upload_groups = explode(',', $forum_cfg['upload_groups']);
-$user_group_id = intval($member_id['user_group']);
-if( !in_array($user_group_id, $upload_groups) ) {
-    header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['status'=>'error','message'=>$lang['forum_ajax_upload_group_denied'], 'error' => $lang['forum_ajax_upload_group_denied']]);
-    exit;
-}
+$subaction = isset($_REQUEST['subaction']) ? trim((string) $_REQUEST['subaction']) : '';
 
-// 5. Minimum Mesaj Sayısı Kontrolü
-$min_posts = intval($forum_cfg['upload_min_posts']);
-if( $min_posts > 0 ) {
-    $user_posts = intval($member_id['forum_post_count']);
-    if( $user_posts < $min_posts ) {
+// 4. Üye Grubu Yetki Kontrolü (editör yüklemelerinde editor_upload_groups da denetlenir)
+$upload_groups = array_map('intval', array_filter(array_map('trim', explode(',', (string) $forum_cfg['upload_groups'])), 'strlen'));
+$editor_upload_groups = array_map('intval', array_filter(array_map('trim', explode(',', (string) $forum_cfg['editor_upload_groups'])), 'strlen'));
+$user_group_id = intval($member_id['user_group'] ?? 5);
+$is_editor_upload = !empty($_REQUEST['froala']) || !empty($_REQUEST['tinymce']);
+
+if ($subaction !== 'deluploads') {
+    if (!in_array($user_group_id, $upload_groups, true)) {
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['status'=>'error','message'=>sprintf($lang['forum_ajax_upload_min_posts'], $min_posts, $user_posts), 'error' => sprintf($lang['forum_ajax_upload_min_posts'], $min_posts, $user_posts)]);
+        echo json_encode(['status' => 'error', 'message' => $lang['forum_ajax_upload_group_denied'], 'error' => $lang['forum_ajax_upload_group_denied']]);
         exit;
     }
-}
-
-// 6. Günlük Yükleme Limiti Kontrolü
-$max_per_day = intval($forum_cfg['upload_max_per_day']);
-if( $max_per_day > 0 ) {
-    $uid = intval($member_id['user_id']);
-    $today_start = date('Y-m-d 00:00:00');
-    $today_end = date('Y-m-d 23:59:59');
-    $count_row = $db->super_query("SELECT COUNT(*) as count FROM " . PREFIX . "_forum_uploads WHERE user_id = '{$uid}' AND date BETWEEN '{$today_start}' AND '{$today_end}'");
-    if( intval($count_row['count']) >= $max_per_day ) {
+    if ($is_editor_upload && !empty($editor_upload_groups) && !in_array($user_group_id, $editor_upload_groups, true)) {
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['status'=>'error','message'=>sprintf($lang['forum_ajax_upload_limit_reached'], $max_per_day), 'error' => sprintf($lang['forum_ajax_upload_limit_reached'], $max_per_day)]);
+        echo json_encode(['status' => 'error', 'message' => $lang['forum_ajax_upload_group_denied'], 'error' => $lang['forum_ajax_upload_group_denied']]);
         exit;
     }
 }
 
 $news_id = isset($_REQUEST['news_id']) ? intval($_REQUEST['news_id']) : 0;
 $area = isset($_REQUEST['area']) ? totranslit($_REQUEST['area']) : 'comments';
-$author = isset($_REQUEST['author']) ? strip_tags(urldecode((string)$_REQUEST['author'])) : '';
+$author = isset($_REQUEST['author']) ? strip_tags(urldecode((string) $_REQUEST['author'])) : '';
 
-// JS string baglaminda kullanilacak guvenli temsil (JSON encode -> tirnak/JS kacisi)
-$author_js = json_encode($author, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+// JS string baglaminda kullanilacak guvenli temsil (XSS'e karsi HEX bayraklariyla)
+$author_js = json_encode($author, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 if ($author_js === false) {
     $author_js = '""';
 }
-
-$subaction = isset($_REQUEST['subaction']) ? trim($_REQUEST['subaction']) : '';
 
 function forum_upload_format_quick_response($res) {
 	global $config;
@@ -191,22 +171,73 @@ function forum_upload_format_quick_response($res) {
 
 // 7. Yükleme İşlemi (Subaction == upload)
 if ($subaction === 'upload') {
-    if( !isset($_REQUEST['user_hash']) OR !$_REQUEST['user_hash'] OR $_REQUEST['user_hash'] != $dle_login_hash ) {
-        header('Content-Type: application/json; charset=utf-8');
+    header('Content-Type: application/json; charset=utf-8');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['error' => 'Method not allowed']);
+        exit;
+    }
+    $req_hash = (string) ($_POST['user_hash'] ?? ($_REQUEST['user_hash'] ?? ''));
+    if ($req_hash === '' || !hash_equals((string) $dle_login_hash, $req_hash)) {
         echo json_encode(['error' => $lang['sess_error']]);
         exit;
     }
 
-    include_once (ENGINE_DIR . '/classes/uploads/forum_upload.class.php');
+    // Minimum mesaj sayısı kontrolü
+    $min_posts = intval($forum_cfg['upload_min_posts']);
+    if ($min_posts > 0 && $user_group_id > 2) {
+        $user_posts = intval($member_id['forum_post_count'] ?? 0);
+        if ($user_posts < $min_posts) {
+            $err_msg = sprintf($lang['forum_ajax_upload_min_posts'], $min_posts, $user_posts);
+            echo json_encode(['status' => 'error', 'message' => $err_msg, 'error' => $err_msg]);
+            exit;
+        }
+    }
 
-    $make_thumb = isset($_REQUEST['make_thumb']) ? intval($_REQUEST['make_thumb']) : 1;
-    $make_watermark = isset($_REQUEST['make_watermark']) ? intval($_REQUEST['make_watermark']) : 1;
-    $make_medium = isset($_REQUEST['make_medium']) ? intval($_REQUEST['make_medium']) : 0;
-    $hidpi = isset($_REQUEST['hidpi']) ? intval($_REQUEST['hidpi']) : 0;
-    $t_size = isset($_REQUEST['t_size']) ? $_REQUEST['t_size'] : $config['max_image'];
-    $t_seite = isset($_REQUEST['t_seite']) ? intval($_REQUEST['t_seite']) : intval($config['t_seite']);
-    $m_size = isset($_REQUEST['m_size']) ? $_REQUEST['m_size'] : $config['medium_image'];
-    $m_seite = isset($_REQUEST['m_seite']) ? intval($_REQUEST['m_seite']) : intval($config['t_seite']);
+    // Günlük yükleme limiti kontrolü (yalnızca upload anında — kullanıcı listeleme/silme yapabilsin)
+    $max_per_day = intval($forum_cfg['upload_max_per_day']);
+    if ($max_per_day > 0 && $user_group_id > 2) {
+        $uid = intval($member_id['user_id']);
+        $today_start = date('Y-m-d 00:00:00');
+        $today_end = date('Y-m-d 23:59:59');
+        $count_row = $db->super_query("SELECT COUNT(*) as count FROM " . PREFIX . "_forum_uploads WHERE user_id = '{$uid}' AND date BETWEEN '{$today_start}' AND '{$today_end}'");
+        if (intval($count_row['count'] ?? 0) >= $max_per_day) {
+            $err_msg = sprintf($lang['forum_ajax_upload_limit_reached'], $max_per_day);
+            echo json_encode(['status' => 'error', 'message' => $err_msg, 'error' => $err_msg]);
+            exit;
+        }
+    }
+
+    // Pozitif post_id verilmişse sahiplik/mod kontrolü (başkasının mesajına dosya iliştirmeyi engelle)
+    if ($news_id > 0 && $user_group_id > 2) {
+        $own_post = $db->super_query("SELECT user_id FROM " . PREFIX . "_forum_posts WHERE id='{$news_id}'");
+        if (!$own_post || intval($own_post['user_id'] ?? 0) !== intval($member_id['user_id'])) {
+            $news_id = 0;
+        }
+    }
+
+    include_once DLEPlugins::Check(ENGINE_DIR . '/classes/uploads/forum_upload.class.php');
+
+    $allow_img_size = !empty($user_group[$user_group_id]['allow_image_size']) || $user_group_id === 1;
+    if ($allow_img_size) {
+        $make_thumb = isset($_REQUEST['make_thumb']) ? intval($_REQUEST['make_thumb']) : 1;
+        $make_watermark = isset($_REQUEST['make_watermark']) ? intval($_REQUEST['make_watermark']) : 1;
+        $make_medium = isset($_REQUEST['make_medium']) ? intval($_REQUEST['make_medium']) : 0;
+        $hidpi = isset($_REQUEST['hidpi']) ? intval($_REQUEST['hidpi']) : 0;
+        $t_size = isset($_REQUEST['t_size']) ? $_REQUEST['t_size'] : $config['max_image'];
+        $t_seite = isset($_REQUEST['t_seite']) ? intval($_REQUEST['t_seite']) : intval($config['t_seite']);
+        $m_size = isset($_REQUEST['m_size']) ? $_REQUEST['m_size'] : $config['medium_image'];
+        $m_seite = isset($_REQUEST['m_seite']) ? intval($_REQUEST['m_seite']) : intval($config['t_seite']);
+    } else {
+        $make_thumb = !empty($config['max_image']) ? 1 : 0;
+        $make_watermark = !empty($config['allow_watermark']) ? 1 : 0;
+        $make_medium = !empty($config['medium_image']) ? 1 : 0;
+        $hidpi = 0;
+        $t_size = $config['max_image'];
+        $t_seite = intval($config['t_seite']);
+        $m_size = $config['medium_image'];
+        $m_seite = intval($config['t_seite']);
+    }
 
     $uploader = new ForumFileUploader($area, $news_id, $author, $t_size, $t_seite, $make_thumb, $make_watermark, $m_size, $m_seite, $make_medium, $hidpi);
 
@@ -214,7 +245,6 @@ if ($subaction === 'upload') {
     $upload_res = json_decode($upload_raw, true);
 
     if (isset($_REQUEST['froala'])) {
-        header('Content-Type: application/json; charset=utf-8');
         if (!empty($upload_res['error'])) {
             echo json_encode(['error' => $upload_res['error']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         } else {
@@ -225,7 +255,6 @@ if ($subaction === 'upload') {
     }
 
     if (!empty($_REQUEST['tinymce']) || !empty($_REQUEST['quick'])) {
-        header('Content-Type: application/json; charset=utf-8');
         echo json_encode(forum_upload_format_quick_response($upload_res), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
@@ -236,8 +265,14 @@ if ($subaction === 'upload') {
 
 // 8. Silme İşlemi (Subaction == deluploads)
 if ($subaction === 'deluploads') {
-    if( !isset($_REQUEST['user_hash']) OR !$_REQUEST['user_hash'] OR $_REQUEST['user_hash'] != $dle_login_hash ) {
-        header('Content-Type: application/json; charset=utf-8');
+    header('Content-Type: application/json; charset=utf-8');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['error' => 'Method not allowed']);
+        exit;
+    }
+    $req_hash = (string) ($_POST['user_hash'] ?? ($_REQUEST['user_hash'] ?? ''));
+    if ($req_hash === '' || !hash_equals((string) $dle_login_hash, $req_hash)) {
         echo json_encode(['error' => 'User not found']);
         exit;
     }
@@ -250,9 +285,9 @@ if ($subaction === 'deluploads') {
                 if (is_numeric($val)) {
                     $delete_ids[] = intval($val);
                 } else {
-                    $val_safe = $db->safesql(trim($val));
+                    $val_safe = $db->safesql(trim((string) $val));
                     $row = $db->super_query("SELECT id FROM " . PREFIX . "_forum_uploads WHERE filepath = '{$val_safe}' OR filepath = '/{$val_safe}'");
-                    if ($row['id']) {
+                    if (!empty($row['id'])) {
                         $delete_ids[] = intval($row['id']);
                     }
                 }
@@ -261,49 +296,48 @@ if ($subaction === 'deluploads') {
     }
 
     if (count($delete_ids) > 0) {
-        $ids_str = implode(',', $delete_ids);
+        $ids_str = implode(',', array_unique($delete_ids));
         $db->query("SELECT * FROM " . PREFIX . "_forum_uploads WHERE id IN ({$ids_str})");
         $files_to_delete = [];
         while ($row = $db->get_row()) {
             $files_to_delete[] = $row;
         }
 
-        // DLEFiles modülünü başlat
-        DLEFiles::init();
-
         foreach ($files_to_delete as $file) {
             $file_id = intval($file['id']);
             $file_user = intval($file['user_id']);
-            $is_admin = ($member_id['user_group'] <= 2);
+            $is_admin = ($user_group_id <= 2);
 
             if ($is_admin || $file_user === intval($member_id['user_id'])) {
                 $db->query("DELETE FROM " . PREFIX . "_forum_uploads WHERE id = '{$file_id}'");
 
-                $filepath = ltrim($file['filepath'], '/');
-                DLEFiles::Delete($filepath, $file['driver']);
+                // DLEFiles::$root zaten ROOT_DIR . '/uploads/' olduğu için baştaki 'uploads/' önekini çıkar
+                $rel_path = ltrim((string) $file['filepath'], '/');
+                if (stripos($rel_path, 'uploads/') === 0) {
+                    $rel_path = substr($rel_path, 8);
+                }
+                $driver_id = intval($file['driver'] ?? 0);
+                DLEFiles::init($driver_id);
+                DLEFiles::Delete($rel_path, $driver_id);
 
                 // Thumb & Medium temizle
-                $file_parts = pathinfo($filepath);
-                $thumb_path = $file_parts['dirname'] . '/thumbs/' . $file_parts['basename'];
-                $medium_path = $file_parts['dirname'] . '/medium/' . $file_parts['basename'];
+                $file_parts = pathinfo($rel_path);
+                $dir_part = isset($file_parts['dirname']) && $file_parts['dirname'] !== '.' ? $file_parts['dirname'] : '';
+                if ($dir_part !== '' && !empty($file_parts['basename'])) {
+                    DLEFiles::Delete($dir_part . '/thumbs/' . $file_parts['basename'], $driver_id);
+                    DLEFiles::Delete($dir_part . '/medium/' . $file_parts['basename'], $driver_id);
 
-                DLEFiles::Delete($thumb_path, $file['driver']);
-                DLEFiles::Delete($medium_path, $file['driver']);
-
-                // HiDPI temizle
-                $hidpi_name = $file_parts['filename'] . '@x2.' . $file_parts['extension'];
-                $hidpi_path = $file_parts['dirname'] . '/' . $hidpi_name;
-                $hidpi_thumb_path = $file_parts['dirname'] . '/thumbs/' . $hidpi_name;
-                $hidpi_medium_path = $file_parts['dirname'] . '/medium/' . $hidpi_name;
-
-                DLEFiles::Delete($hidpi_path, $file['driver']);
-                DLEFiles::Delete($hidpi_thumb_path, $file['driver']);
-                DLEFiles::Delete($hidpi_medium_path, $file['driver']);
+                    if (!empty($file_parts['extension'])) {
+                        $hidpi_name = $file_parts['filename'] . '@x2.' . $file_parts['extension'];
+                        DLEFiles::Delete($dir_part . '/' . $hidpi_name, $driver_id);
+                        DLEFiles::Delete($dir_part . '/thumbs/' . $hidpi_name, $driver_id);
+                        DLEFiles::Delete($dir_part . '/medium/' . $hidpi_name, $driver_id);
+                    }
+                }
             }
         }
     }
 
-    header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['status' => 'success']);
     exit;
 }
@@ -400,11 +434,18 @@ HTML;
         } else {
             $files_count++;
 
-            $data_url = $download_url = $config['http_home_url'] . ltrim($row['filepath'], '/');
+            $rel_file = ltrim((string) $row['filepath'], '/');
+            if (intval($row['driver'] ?? 0) > 0 && class_exists('DLEFiles')) {
+                $rel_no_up = stripos($rel_file, 'uploads/') === 0 ? substr($rel_file, 8) : $rel_file;
+                $data_url = $download_url = rtrim(DLEFiles::GetBaseURL(intval($row['driver'])), '/') . '/' . ltrim($rel_no_up, '/');
+            } else {
+                $data_url = $download_url = $config['http_home_url'] . $rel_file;
+            }
             $size = formatsize($row['filesize']);
             $file_type = explode(".", $row['filename']);
             $file_type = totranslit(end($file_type));
-            $base_name = pathinfo($row['filename'], PATHINFO_FILENAME);
+            $base_name = htmlspecialchars(pathinfo((string) $row['filename'], PATHINFO_FILENAME), ENT_QUOTES, 'UTF-8');
+            $row['filename'] = htmlspecialchars((string) $row['filename'], ENT_QUOTES, 'UTF-8');
             $file_play = "";
 
             if (in_array($file_type, $allowed_video)) {
@@ -911,23 +952,23 @@ function loadmediauploader() {
 					returnbox = returnbox.replace(/&amp;/g, "&");
 
 					if (response.remote_error) {
-						$('#file-uploader').plupload('notify', 'info', "{$lang['media_upload_st6']} <b>" + file.name + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['remote_error']}<br>" + response.remote_error + "</span><br>{$lang['remote_error_1']}");
+						$('#file-uploader').plupload('notify', 'info', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['remote_error']}<br>" + escapeHtml(response.remote_error) + "</span><br>{$lang['remote_error_1']}");
 					}
 					if (response.tinypng_error) {
-						$('#file-uploader').plupload('notify', 'info', "{$lang['media_upload_st6']} <b>" + file.name + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['tinyapi_error']}<br>" + response.tinypng_error + "</span>");
+						$('#file-uploader').plupload('notify', 'info', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st9']} <br><span style=\"color:red;\">{$lang['tinyapi_error']}<br>" + escapeHtml(response.tinypng_error) + "</span>");
 					}
 
 					$('#cont1').append(returnbox);
 					setTimeout(function() { $('#' + file.id).fadeOut("slow"); }, 500);
 					totaluploaded++;
 				} else if (response.error) {
-					$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + file.name + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + response.error + "</span>");
+					$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + escapeHtml(response.error) + "</span>");
 				} else {
-					args.result.response = args.result.response.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-					$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + file.name + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + args.result.response + "</span>");
+					args.result.response = escapeHtml(args.result.response);
+					$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">" + args.result.response + "</span>");
 				}
 			} else {
-				$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + file.name + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">HTTP: " + status + "</span>");
+				$('#file-uploader').plupload('notify', 'error', "{$lang['media_upload_st6']} <b>" + escapeHtml(file.name) + "</b> {$lang['media_upload_st10']} <br><span style=\"color:red;\">HTTP: " + status + "</span>");
 			}
 		},
 		complete: function() {

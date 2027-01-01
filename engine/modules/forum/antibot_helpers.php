@@ -82,7 +82,8 @@ if (!function_exists("forum_captcha_html")) {
         if ($type === 2) {
             // Google reCAPTCHA v3 (görünmez)
             return '<input type="hidden" name="g-recaptcha-response" id="forum-g-recaptcha-response" value="">'
-                . '<script src="https://www.google.com/recaptcha/api.js?render=' . $pub . '"></script>';
+                . '<script src="https://www.google.com/recaptcha/api.js?render=' . $pub . '"></script>'
+                . '<script>(function(){var el=document.getElementById("forum-g-recaptcha-response");if(!el||!el.form)return;var f=el.form;f.addEventListener("submit",function(e){if(el.value)return;if(typeof grecaptcha==="undefined")return;e.preventDefault();grecaptcha.ready(function(){grecaptcha.execute(' . json_encode($config["recaptcha_public_key"] ?? "") . ',{action:"forum"}).then(function(token){el.value=token||"";f.submit();});});});})();</script>';
         }
 
         $name = "g-recaptcha";
@@ -111,17 +112,19 @@ if (!function_exists("forum_captcha_check")) {
      */
     function forum_captcha_check()
     {
-        global $config;
+        global $config, $_IP;
 
-        $ip = isset($_IP)
+        $ip = !empty($_IP)
             ? $_IP
-            : (isset($_SERVER["REMOTE_ADDR"]) ? $_SERVER["REMOTE_ADDR"] : "");
+            : (function_exists("get_ip") ? get_ip() : ($_SERVER["REMOTE_ADDR"] ?? ""));
 
         if (empty($config["allow_recaptcha"])) {
             // Resim captcha: antibot.php $_SESSION['sec_code_session'] üretir
             $code = isset($_POST["sec_code"]) ? trim((string) $_POST["sec_code"]) : "";
             $sess = isset($_SESSION["sec_code_session"]) ? (string) $_SESSION["sec_code_session"] : "";
-            return $sess !== "" && $code !== "" && $code === $sess;
+            // Replay/brute-force önlemi: tek kullanımlık oturum kodu tüketilir
+            unset($_SESSION["sec_code_session"]);
+            return $sess !== "" && $code !== "" && hash_equals($sess, $code);
         }
 
         // reCAPTCHA ailesi
@@ -130,6 +133,8 @@ if (!function_exists("forum_captcha_check")) {
             $response = (string) $_POST["g_recaptcha_response"];
         } elseif (!empty($_POST["g-recaptcha-response"])) {
             $response = (string) $_POST["g-recaptcha-response"];
+        } elseif (!empty($_POST["h-captcha-response"])) {
+            $response = (string) $_POST["h-captcha-response"];
         } elseif (!empty($_POST["cf-turnstile-response"])) {
             $response = (string) $_POST["cf-turnstile-response"];
         } elseif (!empty($_POST["smart-token"])) {

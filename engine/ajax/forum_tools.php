@@ -12,62 +12,58 @@ if (!defined("DATALIFEENGINE")) {
     die("Hacking attempt!");
 }
 
-// Dil dosyasını yükle
+include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/permission_helpers.php");
+header("Content-Type: application/json; charset=utf-8");
+
+if (!forum_is_plugin_active()) {
+    http_response_code(403);
+    echo json_encode(["success" => false, "error" => "Plugin disabled"]);
+    exit();
+}
+
 if (!is_array($lang)) {
     $lang = [];
 }
-$forum_lang_dir = $config['langs'] ? totranslit($config['langs']) : 'Turkish';
-if (file_exists(ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng')) {
-    include_once (ROOT_DIR . '/language/' . $forum_lang_dir . '/forum.lng');
-} else {
-    if (file_exists(ROOT_DIR . '/language/Turkish/forum.lng')) {
-        include_once (ROOT_DIR . '/language/Turkish/forum.lng');
-    }
-}
+forum_load_lang(true);
 
-if ($member_id["user_group"] != 1) {
-    header("Content-Type: application/json");
+if (!$is_logged || forum_current_group_id() !== 1) {
     echo json_encode(["success" => false, "error" => $lang['forum_ajax_unauthorized']]);
     exit();
 }
 
-// CSRF korumasi (durum degistiren istekler)
-if (empty($_POST["user_hash"]) || $_POST["user_hash"] !== $dle_login_hash) {
-    header("Content-Type: application/json");
+$req_hash = (string) ($_POST["user_hash"] ?? "");
+if ($req_hash === "" || !hash_equals((string) $dle_login_hash, $req_hash)) {
     echo json_encode(["success" => false, "error" => $lang['forum_ajax_csrf']]);
     exit();
 }
 
-$forum_cfg = [];
-$db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
-while ($row = $db->get_row()) {
-    $forum_cfg[$row["name"]] = stripslashes($row["value"]);
-}
-$forum_cfg = array_merge(["enable_ranks" => 1], $forum_cfg);
+$forum_cfg = forum_get_settings([
+    "enable_ranks" => 1,
+    "points_per_topic" => 10,
+    "points_per_post" => 5,
+    "points_per_like" => 2,
+]);
 
 include_once DLEPlugins::Check(
     ENGINE_DIR . "/modules/forum/rank_helpers.php",
 );
-
-header("Content-Type: application/json");
 
 /**
  * Eksik _users kolonlarını otomatik oluşturur
  */
 function ensureForumUserColumns($db)
 {
-    $table = PREFIX . "_users";
+    $table = USERPREFIX . "_users";
     $needed = ["forum_post_count", "forum_points", "forum_rank_id", "forum_manual_rank_id"];
-    // SHOW COLUMNS sonucunu tek satır olarak değil list şeklinde al
     $existing = [];
     $db->query("SHOW COLUMNS FROM `{$table}`");
     while ($row = $db->get_row()) {
-        if (in_array($row["Field"], $needed)) {
+        if (in_array($row["Field"], $needed, true)) {
             $existing[] = $row["Field"];
         }
     }
     foreach ($needed as $col) {
-        if (!in_array($col, $existing)) {
+        if (!in_array($col, $existing, true)) {
             @$db->query(
                 "ALTER TABLE `{$table}` ADD COLUMN `{$col}` INT(11) DEFAULT '0'",
             );
@@ -76,7 +72,7 @@ function ensureForumUserColumns($db)
 }
 
 $action = isset($_POST["action"]) ? totranslit($_POST["action"]) : "";
-$step = isset($_POST["step"]) ? intval($_POST["step"]) : 0;
+$step = max(0, isset($_POST["step"]) ? intval($_POST["step"]) : 0);
 $limit = 500;
 
 $response = [
@@ -97,9 +93,9 @@ try {
             ensureForumUserColumns($db);
 
             $total = $db->super_query(
-                "SELECT COUNT(*) AS cnt FROM " . PREFIX . "_users",
+                "SELECT COUNT(*) AS cnt FROM " . USERPREFIX . "_users",
             );
-            $total = intval($total["cnt"]);
+            $total = intval($total["cnt"] ?? 0);
             $offset = $step * $limit;
 
             if ($offset >= $total) {
@@ -114,42 +110,46 @@ try {
                 break;
             }
 
-            // Önce ID'leri diziye çek (query_id ezilmesin diye)
             $ids = [];
             $db->query(
                 "SELECT user_id FROM " .
-                    PREFIX .
+                    USERPREFIX .
                     "_users ORDER BY user_id ASC LIMIT {$offset},{$limit}",
             );
             while ($u = $db->get_row()) {
                 $ids[] = intval($u["user_id"]);
             }
 
-            // Sonra tek tek işle
+            $pts_topic = intval($forum_cfg["points_per_topic"] ?? 10);
+            $pts_post = intval($forum_cfg["points_per_post"] ?? 5);
+            $pts_like = intval($forum_cfg["points_per_like"] ?? 2);
+
             $processed = 0;
             foreach ($ids as $uid) {
                 $pc = $db->super_query(
                     "SELECT COUNT(*) AS cnt FROM " .
                         PREFIX .
-                        "_forum_posts WHERE user_id='{$uid}' AND is_deleted=0",
+                        "_forum_posts p INNER JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
+                         WHERE p.user_id='{$uid}' AND p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1",
                 );
                 $tc = $db->super_query(
                     "SELECT COUNT(*) AS cnt FROM " .
                         PREFIX .
-                        "_forum_topics WHERE user_id='{$uid}' AND is_deleted=0",
+                        "_forum_topics WHERE user_id='{$uid}' AND is_deleted=0 AND is_approved=1",
                 );
                 $pts = $db->super_query(
-                    "SELECT SUM(likes) AS total FROM " .
+                    "SELECT SUM(p.likes) AS total FROM " .
                         PREFIX .
-                        "_forum_posts WHERE user_id='{$uid}' AND is_deleted=0",
+                        "_forum_posts p INNER JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
+                         WHERE p.user_id='{$uid}' AND p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1",
                 );
-                $postCount = intval($pc["cnt"]);
-                $topicCount = intval($tc["cnt"]);
-                $likePoints = intval($pts["total"]) * 2;
-                $points = $topicCount * 10 + $postCount * 5 + $likePoints;
+                $postCount = intval($pc["cnt"] ?? 0);
+                $topicCount = intval($tc["cnt"] ?? 0);
+                $likePoints = intval($pts["total"] ?? 0) * $pts_like;
+                $points = $topicCount * $pts_topic + $postCount * $pts_post + $likePoints;
                 $db->query(
                     "UPDATE " .
-                        PREFIX .
+                        USERPREFIX .
                         "_users SET forum_post_count='{$postCount}', forum_points='{$points}' WHERE user_id='{$uid}'",
                 );
                 forum_sync_user_rank($uid, $points);
@@ -236,21 +236,21 @@ try {
                 $tc = $db->super_query(
                     "SELECT COUNT(*) AS cnt FROM " .
                         PREFIX .
-                        "_forum_topics WHERE cat_id IN ({$catList}) AND is_deleted=0",
+                        "_forum_topics WHERE cat_id IN ({$catList}) AND is_deleted=0 AND is_approved=1",
                 );
                 $pc = $db->super_query(
                     "SELECT COUNT(*) AS cnt FROM " .
                         PREFIX .
                         "_forum_posts p JOIN " .
                         PREFIX .
-                        "_forum_topics t ON t.id=p.topic_id WHERE t.cat_id IN ({$catList}) AND p.is_deleted=0 AND t.is_deleted=0",
+                        "_forum_topics t ON t.id=p.topic_id WHERE t.cat_id IN ({$catList}) AND p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1",
                 );
                 $lp = $db->super_query(
                     "SELECT p.id, p.user_id, p.date FROM " .
                         PREFIX .
                         "_forum_posts p JOIN " .
                         PREFIX .
-                        "_forum_topics t ON t.id=p.topic_id WHERE t.cat_id IN ({$catList}) AND p.is_deleted=0 AND t.is_deleted=0 ORDER BY p.date DESC LIMIT 1",
+                        "_forum_topics t ON t.id=p.topic_id WHERE t.cat_id IN ({$catList}) AND p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 ORDER BY p.date DESC LIMIT 1",
                 );
 
                 $db->query(
@@ -258,13 +258,13 @@ try {
                         PREFIX .
                         "_forum_cats SET
                 topic_count='" .
-                        intval($tc["cnt"]) .
+                        intval($tc["cnt"] ?? 0) .
                         "',
                 post_count='" .
-                        intval($pc["cnt"]) .
+                        intval($pc["cnt"] ?? 0) .
                         "',
                 last_post_id='" .
-                        ($lp["id"] ? intval($lp["id"]) : "0") .
+                        (!empty($lp["id"]) ? intval($lp["id"]) : "0") .
                         "'
                 WHERE id='{$cid}'",
                 );
@@ -325,18 +325,18 @@ try {
                 $rc = $db->super_query(
                     "SELECT COUNT(*) AS cnt FROM " .
                         PREFIX .
-                        "_forum_posts WHERE topic_id='{$tid}' AND is_deleted=0",
+                        "_forum_posts WHERE topic_id='{$tid}' AND is_deleted=0 AND is_approved=1",
                 );
                 $lp = $db->super_query(
                     "SELECT id, user_id, date FROM " .
                         PREFIX .
-                        "_forum_posts WHERE topic_id='{$tid}' AND is_deleted=0 ORDER BY date DESC LIMIT 1",
+                        "_forum_posts WHERE topic_id='{$tid}' AND is_deleted=0 AND is_approved=1 ORDER BY date DESC LIMIT 1",
                 );
 
-                $replies = max(0, intval($rc["cnt"]) - 1);
-                $lastPostId = $lp["id"] ? intval($lp["id"]) : "0";
-                $lastUserId = $lp["user_id"] ? intval($lp["user_id"]) : "0";
-                $lastPostDate = $lp["date"]
+                $replies = max(0, intval($rc["cnt"] ?? 0) - 1);
+                $lastPostId = !empty($lp["id"]) ? intval($lp["id"]) : "0";
+                $lastUserId = !empty($lp["user_id"]) ? intval($lp["user_id"]) : "0";
+                $lastPostDate = !empty($lp["date"])
                     ? "'" . $db->safesql($lp["date"]) . "'"
                     : "NULL";
 
@@ -370,11 +370,9 @@ try {
         // ÖNBELLEK TEMİZLE
         // =========================================
         case "clear_cache":
-            if (function_exists("dle_cache")) {
-                dle_cache("forum", false);
-            }
+            forum_clear_settings_cache();
             if (function_exists("clear_cache")) {
-                clear_cache();
+                clear_cache(["forum"]);
             }
             $response = [
                 "success" => true,

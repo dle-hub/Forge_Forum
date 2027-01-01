@@ -32,7 +32,7 @@ $perpage = intval($forum_cfg["topics_per_page"]) ?: 20;
 $page = max(1, intval($f_page));
 $offset = ($page - 1) * $perpage;
 
-$tag_access = forum_cat_access_where("c");
+$tag_access = forum_cat_access_where("c") . " AND " . forum_topic_access_where("t");
 
 $total_row = $db->super_query(
     "SELECT COUNT(*) AS cnt FROM " . PREFIX . "_forum_topic_tags tt
@@ -97,6 +97,7 @@ if ($pages > 1) {
 }
 
 $tpl->load_template("forum/tag.tpl");
+forum_set_ui_lang($tpl, $lang);
 $tpl->set("{forum_breadcrumb}", "{forum_breadcrumb}");
 $tpl->set("{tag_name}", $tag_name);
 $tpl->set("{topic_rows}", $rows_html ?: '<div class="forum-rows__empty">' . $lang['forum_ui_tag_empty'] . '</div>');

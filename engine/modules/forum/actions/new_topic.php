@@ -33,7 +33,7 @@ if (!empty($f_cat)) {
     $cat_row = $db->super_query(
         "SELECT * FROM " . PREFIX . "_forum_cats WHERE alt_name = '{$f_cat}'",
     );
-    $cat_id = $cat_row["id"] ? intval($cat_row["id"]) : 0;
+    $cat_id = !empty($cat_row["id"]) ? intval($cat_row["id"]) : 0;
 }
 if (isset($_POST["cat_id"])) {
     $cat_id = intval($_POST["cat_id"]);
@@ -104,7 +104,7 @@ if (isset($_POST["submit_topic"])) {
                 "_forum_posts
             WHERE user_id = '{$member_id["user_id"]}' ORDER BY date DESC LIMIT 1",
         );
-        if ($last["date"]) {
+        if ($last && !empty($last["date"])) {
             $elapsed = time() - strtotime($last["date"]);
             if ($elapsed < $flood_sec) {
                 $wait = $flood_sec - $elapsed;
@@ -117,13 +117,13 @@ if (isset($_POST["submit_topic"])) {
         }
     }
 
-    // Kategori yetki kontrolü
+    // Kategori yetki ve varlık kontrolü
     $sel_cat = $db->super_query(
-        "SELECT permissions FROM " .
+        "SELECT id, permissions FROM " .
             PREFIX .
             "_forum_cats WHERE id = '{$post_cat_id}'",
     );
-    if ($sel_cat && !forum_cat_access_allowed($sel_cat["permissions"] ?? "")) {
+    if (!$sel_cat || empty($sel_cat["id"]) || !forum_cat_access_allowed($sel_cat["permissions"] ?? "")) {
         msgbox(
             $lang['forum_access_denied'],
             $lang['forum_new_no_perm'],
@@ -148,7 +148,7 @@ if (isset($_POST["submit_topic"])) {
     $safe_text = $db->safesql($post_text);
     $alt_name = $db->safesql(totranslit($post_title));
     $uid = intval($member_id["user_id"]);
-    $ip = $db->safesql($_SERVER["REMOTE_ADDR"]);
+    $ip = $db->safesql(function_exists("get_ip") ? get_ip() : ($_SERVER["REMOTE_ADDR"] ?? ""));
     $now = date("Y-m-d H:i:s");
     $approved = $forum_cfg["require_approval"] ? 0 : 1;
 
@@ -186,19 +186,25 @@ if (isset($_POST["submit_topic"])) {
     // Link uploads made during topic creation to the newly created post
     forum_link_pending_uploads($new_post_id, $uid);
 
-    // Mention etiketlerini işle ve bildirim gönder
-    forum_parse_mentions($post_text, $new_topic_id, $new_post_id, $uid);
+    // Mention etiketlerini işle ve bildirim gönder (yalnızca onaylıysa)
+    if ($approved) {
+        forum_parse_mentions($post_text, $new_topic_id, $new_post_id, $uid);
+    }
 
-    // Takipçilere bildirim (yazarı takip edenlere yeni konu bildirimi)
+    // Takipçilere bildirim (yalnızca kategori erişimi olan takipçilere)
     if ($approved && !empty($forum_cfg["enable_notifications"])) {
         $followers = [];
         $uid_i = intval($uid);
         $db->query(
-            "SELECT user_id FROM " . PREFIX . "_forum_follows WHERE target_id='{$uid_i}'",
+            "SELECT f.user_id, u.user_group, u.banned
+             FROM " . PREFIX . "_forum_follows f
+             INNER JOIN " . USERPREFIX . "_users u ON u.user_id = f.user_id
+             WHERE f.target_id='{$uid_i}'",
         );
         while ($fw = $db->get_row()) {
             $fid = intval($fw["user_id"]);
-            if ($fid > 0 && $fid !== $uid_i) {
+            $fug = intval($fw["user_group"] ?? 5);
+            if ($fid > 0 && $fid !== $uid_i && ($fw["banned"] ?? "") !== "yes" && forum_cat_access_allowed($sel_cat["permissions"] ?? "", $fug)) {
                 $followers[] = $fid;
             }
         }
@@ -231,10 +237,14 @@ if (isset($_POST["submit_topic"])) {
     $tags_str = trim($_POST['tags'] ?? '');
     if (!empty($tags_str)) {
         $tags_arr = explode(',', $tags_str);
+        $seen_tags = [];
         foreach ($tags_arr as $tname) {
             $tname = trim($tname);
             if (empty($tname)) continue;
-            $talt = $db->safesql(totranslit($tname));
+            $talt_raw = totranslit($tname);
+            if ($talt_raw === '' || isset($seen_tags[$talt_raw])) continue;
+            $seen_tags[$talt_raw] = true;
+            $talt = $db->safesql($talt_raw);
             $tname_safe = $db->safesql($tname);
             
             // Etiketi ekle veya güncelle
@@ -245,7 +255,7 @@ if (isset($_POST["submit_topic"])) {
             $tag_id = $db->insert_id();
             if (!$tag_id) {
                 $existing_tag = $db->super_query("SELECT id FROM " . PREFIX . "_forum_tags WHERE alt_name = '{$talt}'");
-                $tag_id = intval($existing_tag['id']);
+                $tag_id = intval($existing_tag['id'] ?? 0);
             }
             
             if ($tag_id > 0) {
@@ -256,11 +266,11 @@ if (isset($_POST["submit_topic"])) {
     }
 
     // 2.2 EKLENTİ: Konu Anketini Kaydet
-    $poll_question = trim($_POST['poll_question'] ?? '');
-    $poll_options_str = trim($_POST['poll_options'] ?? '');
+    $poll_question = !empty($forum_cfg['enable_polls']) ? trim($_POST['poll_question'] ?? '') : '';
+    $poll_options_str = !empty($forum_cfg['enable_polls']) ? trim($_POST['poll_options'] ?? '') : '';
     if (!empty($poll_question) && !empty($poll_options_str)) {
         $poll_multiple = isset($_POST['poll_multiple']) ? 1 : 0;
-        $poll_max_choices = intval($_POST['poll_max_choices'] ?? 0);
+        $poll_max_choices = max(1, intval($_POST['poll_max_choices'] ?? 1));
         $poll_days = intval($_POST['poll_days'] ?? 0);
         $end_date = "NULL";
         if ($poll_days > 0) {
@@ -306,7 +316,7 @@ if (isset($_POST["submit_topic"])) {
 
     $db->query(
         "UPDATE " .
-            PREFIX .
+            USERPREFIX .
             "_users SET
         forum_post_count = '" .
             intval($post_cnt["cnt"]) .
@@ -316,7 +326,7 @@ if (isset($_POST["submit_topic"])) {
     );
     forum_sync_user_rank($uid, $pts);
 
-    // 4. Kategori istatistikleri
+    // 4. Kategori istatistikleri (yalnızca onaylı konu/mesajlar için güncelle)
     $cat_topic_cnt = $db->super_query(
         "SELECT COUNT(*) AS cnt FROM " .
             PREFIX .
@@ -330,23 +340,25 @@ if (isset($_POST["submit_topic"])) {
         JOIN " .
             PREFIX .
             "_forum_topics t ON t.id = p.topic_id
-        WHERE t.cat_id = '{$post_cat_id}' AND p.is_deleted = 0 AND p.is_approved = 1",
+        WHERE t.cat_id = '{$post_cat_id}' AND t.is_deleted = 0 AND t.is_approved = 1 AND p.is_deleted = 0 AND p.is_approved = 1",
     );
 
-    $db->query(
-        "UPDATE " .
-            PREFIX .
-            "_forum_cats SET
-        topic_count = '" .
-            intval($cat_topic_cnt["cnt"]) .
-            "',
-        post_count  = '" .
-            intval($cat_post_cnt["cnt"]) .
-            "',
-        last_post_id = '{$new_post_id}',
-        last_topic_id = '{$new_topic_id}'
-        WHERE id = '{$post_cat_id}'",
-    );
+    if ($approved) {
+        $db->query(
+            "UPDATE " .
+                PREFIX .
+                "_forum_cats SET
+            topic_count = '" .
+                intval($cat_topic_cnt["cnt"]) .
+                "',
+            post_count  = '" .
+                intval($cat_post_cnt["cnt"]) .
+                "',
+            last_post_id = '{$new_post_id}',
+            last_topic_id = '{$new_topic_id}'
+            WHERE id = '{$post_cat_id}'",
+        );
+    }
 
     // 5. Konuya ait son mesaj bilgisi
     $db->query(
@@ -363,13 +375,11 @@ if (isset($_POST["submit_topic"])) {
     $db->query(
         "DELETE FROM " . PREFIX . "_forum_drafts WHERE user_id='" . intval($uid) . "' AND type='new_topic' AND topic_id='0'",
     );
-    $redirect_url =
-        $config["http_home_url"] .
-        "forum/topic/" .
-        $new_topic_id .
-        "-" .
-        $alt_name .
-        ".html";
+    if (!$approved && forum_current_group_id() > 2) {
+        msgbox($lang['forum_topic_unapproved'] ?? $lang['forum_err_title'], $lang['forum_topic_unapproved']);
+        return;
+    }
+    $redirect_url = forum_topic_post_url($new_topic_id, totranslit($post_title));
     header("Location: {$redirect_url}");
     exit();
 }
@@ -384,23 +394,22 @@ $forum_speedbar[""] = $lang['forum_new_breadcrumb'];
 
 if ($forum_cfg["editor_enabled"]) {
     include_once DLEPlugins::Check(ENGINE_DIR . "/modules/forum/editor_helpers.php");
-    forum_register_editor_assets("tinymce", $js_array, $css_array, $lang);
+    $topic_editor_type = forum_get_editor_type($forum_cfg, "topic");
+    forum_register_editor_assets($topic_editor_type, $js_array, $css_array, $lang);
     $f_editor_id = "forum-editor";
-    $f_editor_news_id = -intval(substr(md5(uniqid('', true)), 0, 9));
+    $f_editor_news_id = -random_int(100000, 999999999);
     $f_editor_height = 350;
     $f_editor_mode = "full";
     $f_editor_context = "topic";
     include_once DLEPlugins::Check(ENGINE_DIR . "/editor/forum.php");
-    $tpl->set("{forum_editor}", $wysiwyg);
+    $forum_editor_html = $wysiwyg;
 } else {
-    $tpl->set(
-        "{forum_editor}",
-        '<textarea name="text" id="forum-editor" rows="10" class="w-full border border-gray-300 rounded-lg p-3 text-sm" placeholder="' . $lang['forum_new_placeholder'] . '"></textarea>',
-    );
+    $forum_editor_html = '<textarea name="text" id="forum-editor" rows="10" class="w-full border border-gray-300 rounded-lg p-3 text-sm" placeholder="' . $lang['forum_new_placeholder'] . '"></textarea>';
 }
 
 $tpl->load_template("forum/new_topic.tpl");
 forum_set_ui_lang($tpl, $lang);
+$tpl->set("{forum_editor}", $forum_editor_html);
 $tpl->set("{cat_id}", $cat_id);
 $tpl->set("{cat_name}", htmlspecialchars($cat_name, ENT_QUOTES, "UTF-8"));
 $tpl->set("{http_home_url}", $config["http_home_url"]);

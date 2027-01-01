@@ -64,7 +64,7 @@
                         <i class="fa fa-envelope-o" style="color:#0891b2;"></i> {forum_ui_email}
                     </a>
                     [/has-email]
-                    <a href="{http_home_url}index.php?do=forum&action=search&q={user_name}&in=posts"
+                    <a href="{http_home_url}index.php?do=forum&action=search&author={user_name}&in=posts"
                        style="display:inline-flex; align-items:center; gap:5px; font-size:10px; font-weight:bold; padding:6px 12px; border-radius:3px; border:1px solid var(--forum-border-color); background:linear-gradient(to bottom,#fff,#f3f4f6); color:var(--forum-text-primary); text-decoration:none; transition:all 0.15s;"
                        onmouseover="this.style.borderColor='#3b82f6'; this.style.color='#2563eb';"
                        onmouseout="this.style.borderColor='var(--forum-border-color)'; this.style.color='var(--forum-text-primary)';">

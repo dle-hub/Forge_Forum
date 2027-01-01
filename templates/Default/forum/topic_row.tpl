@@ -20,7 +20,7 @@
             </div>
             <!-- Author & Date -->
             <div class="forum-desc">
-                Oluşturan: {t_author} &nbsp;•&nbsp; {t_date}
+                {forum_ui_author_label} {t_author} &nbsp;•&nbsp; {t_date}
             </div>
             [t-first-unread]
             <a href="{t_first_unread_url}" class="forum-first-unread-link"><i class="fa fa-arrow-circle-right"></i> <span>{forum_ui_first_unread}</span></a>
@@ -44,7 +44,7 @@
             <div class="forum-lastpost-meta">{t_last_date}</div>
             <div class="forum-lastpost-author" style="display:flex; align-items:center; gap:5px; margin-top:4px;">
                 {t_last_avatar}
-                <span>{forum_ui_written_by}: {t_last_user}</span>
+                <span>{forum_ui_written_by} {t_last_user}</span>
             </div>
         </div>
         [/t-has-lastpost]

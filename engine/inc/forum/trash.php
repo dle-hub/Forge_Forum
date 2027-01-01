@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /*
 =====================================================
  Forge Forum Engine — Çöp Kutusu / Geri Dönüşüm
@@ -37,7 +37,7 @@ if ($tab == "topics") {
             PREFIX .
             "_forum_topics t
         LEFT JOIN " .
-            PREFIX .
+            USERPREFIX .
             "_users u ON u.user_id = t.user_id
         WHERE t.is_deleted=1 ORDER BY t.date DESC LIMIT {$offset},{$perpage}",
     );
@@ -59,7 +59,7 @@ if ($tab == "posts") {
             PREFIX .
             "_forum_posts p
         LEFT JOIN " .
-            PREFIX .
+            USERPREFIX .
             "_users u ON u.user_id = p.user_id
         LEFT JOIN " .
             PREFIX .
@@ -97,22 +97,22 @@ function trashPagination($total, $page, $perpage, $tab)
 ?>
 
 <script>
-var dle_root = '<?php echo $config["http_home_url"]; ?>';
+var dle_root = <?php echo json_encode((string) $config["http_home_url"], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 function trashAction(action, id, type) {
     var msg = '';
-    if(action == 'restore') msg = '<?php echo $lang['forum_trash_restore_conf']; ?>';
-    else if(action == 'hard_delete') msg = '<?php echo $lang['forum_trash_del_conf']; ?>';
+    if(action == 'restore') msg = <?php echo json_encode((string) ($lang['forum_trash_restore_conf'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    else if(action == 'hard_delete') msg = <?php echo json_encode((string) ($lang['forum_trash_del_conf'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
-    DLEconfirm(msg, '<?php echo $lang['forum_trash_confirm']; ?>', function(){
+    DLEconfirm(msg, <?php echo json_encode((string) ($lang['forum_trash_confirm'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>, function(){
         $.post(
             dle_root + 'index.php?controller=ajax&mod=forum_trash',
-            { action: action, id: id, type: type, user_hash: '<?php echo $dle_login_hash; ?>' },
+            { action: action, id: id, type: type, user_hash: <?php echo json_encode((string) $dle_login_hash, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?> },
             function(res) {
                 if(res.success) {
                     DLEPush.info(res.message);
                     setTimeout(function(){ location.reload(); }, 800);
                 } else {
-                    DLEPush.error(res.error || '<?php echo $lang['forum_trash_err']; ?>');
+                    DLEPush.error(res.error || <?php echo json_encode((string) ($lang['forum_trash_err'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
                 }
             }, 'json'
         );
@@ -121,15 +121,15 @@ function trashAction(action, id, type) {
 
 function emptyTrash(subtype) {
     var msg = subtype == 'all'
-        ? '<?php echo $lang['forum_trash_empty_all']; ?>'
+        ? <?php echo json_encode((string) ($lang['forum_trash_empty_all'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>
         : (subtype == 'topics'
-            ? '<?php echo $lang['forum_trash_empty_t']; ?>'
-            : '<?php echo $lang['forum_trash_empty_p']; ?>');
+            ? <?php echo json_encode((string) ($lang['forum_trash_empty_t'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>
+            : <?php echo json_encode((string) ($lang['forum_trash_empty_p'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
 
-    DLEconfirm(msg, '<?php echo $lang['forum_trash_empty_btn']; ?>', function(){
+    DLEconfirm(msg, <?php echo json_encode((string) ($lang['forum_trash_empty_btn'] ?? ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>, function(){
         $.post(
             dle_root + 'index.php?controller=ajax&mod=forum_trash',
-            { action: 'empty_trash', subtype: subtype, user_hash: '<?php echo $dle_login_hash; ?>' },
+            { action: 'empty_trash', subtype: subtype, user_hash: <?php echo json_encode((string) $dle_login_hash, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?> },
             function(res) {
                 if(res.success) {
                     DLEPush.info(res.message);

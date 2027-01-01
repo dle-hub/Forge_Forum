@@ -93,38 +93,39 @@ foreach ($categories as $cat) {
             $sub_unread += intval($unread_map[$ssid] ?? 0);
         }
 
-        // Son mesaj bilgisi
+        // Son mesaj bilgisi (yalnızca onaylı, silinmemiş ve erişilebilir konu)
         $lp = null;
         if (intval($sub['last_post_id']) > 0) {
+            $lp_access = forum_topic_access_where("t");
             $lp = $db->super_query("
                 SELECT p.date, u.name as username, u.foto,
                        t.title as topic_title, t.id as topic_id, t.alt_name as topic_alt, p.id as post_id
                 FROM " . PREFIX . "_forum_posts p
                 JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
-                LEFT JOIN " . PREFIX . "_users u ON u.user_id = p.user_id
-                WHERE p.id = '{$sub['last_post_id']}'
+                LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = p.user_id
+                WHERE p.id = '" . intval($sub['last_post_id']) . "'
+                  AND p.is_deleted = 0 AND p.is_approved = 1
+                  AND t.is_deleted = 0 AND t.is_approved = 1
+                  AND {$lp_access}
             ");
-            if (!isset($lp['post_id'])) $lp = null;
+            if (!$lp || !isset($lp['post_id'])) $lp = null;
         }
 
         if ($lp) {
-            $lp_topic_title_full = htmlspecialchars(stripslashes($lp['topic_title']), ENT_QUOTES, 'UTF-8');
-            $lp_topic_title      = mb_strlen($lp_topic_title_full) > 22
-                                 ? mb_substr($lp_topic_title_full, 0, 20) . '...'
-                                 : $lp_topic_title_full;
+            $lp_title_raw        = stripslashes((string) $lp['topic_title']);
+            $lp_topic_title_full = htmlspecialchars($lp_title_raw, ENT_QUOTES, 'UTF-8');
+            $lp_topic_title      = htmlspecialchars(
+                mb_strlen($lp_title_raw) > 22 ? mb_substr($lp_title_raw, 0, 20) . '...' : $lp_title_raw,
+                ENT_QUOTES,
+                'UTF-8',
+            );
             $lp_user = htmlspecialchars($lp['username'] ?: $lang['forum_ajax_quote_guest'], ENT_QUOTES, 'UTF-8');
             $lp_url  = forum_topic_post_url($lp['topic_id'], $lp['topic_alt'], intval($lp['post_id']));
             $lp_date = $lp['date'];
 
             // Avatar
-            if (!empty($lp['foto'])) {
-                if (count(explode('@', $lp['foto'])) == 2) {
-                    $av_src = 'https://www.gravatar.com/avatar/' . md5(trim($lp['foto'])) . '?s=36';
-                } elseif (strpos($lp['foto'], '//') === 0 || strpos($lp['foto'], 'http') === 0) {
-                    $av_src = $lp['foto'];
-                } else {
-                    $av_src = $config['http_home_url'] . 'uploads/fotos/' . $lp['foto'];
-                }
+            $av_src = forum_user_avatar_url($lp['foto'] ?? '', 36);
+            if ($av_src !== '') {
                 $lp_avatar = '<img src="' . htmlspecialchars($av_src, ENT_QUOTES, 'UTF-8') . '" alt="' . $lp_user . '" style="width:28px;height:28px;border-radius:50%;object-fit:cover;border:2px solid var(--forum-border-color);flex-shrink:0;">';
             } else {
                 $lp_avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#e0eaf8;border:2px solid var(--forum-border-color);flex-shrink:0;"><i class="fa fa-user" style="font-size:13px;color:#93c5fd;"></i></span>';
@@ -281,19 +282,34 @@ $online_members_html = $online_members_count > 0
     ? implode('', $online_members)
     : '<span class="forum-online-empty">' . $lang['forum_main_no_active_users'] . '</span>';
 
-$total_topics_row = $db->super_query("SELECT COUNT(*) as cnt FROM " . PREFIX . "_forum_topics WHERE is_deleted=0");
-$total_topics     = intval($total_topics_row['cnt']);
+$stat_cat_w = forum_cat_access_where("c");
+$stat_top_w = forum_topic_access_where("t");
 
-$total_posts_row = $db->super_query("SELECT COUNT(*) as cnt FROM " . PREFIX . "_forum_posts WHERE is_deleted=0");
-$total_posts     = intval($total_posts_row['cnt']);
+$total_topics_row = $db->super_query(
+    "SELECT COUNT(*) as cnt FROM " . PREFIX . "_forum_topics t
+     INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
+     WHERE t.is_deleted=0 AND t.is_approved=1 AND {$stat_cat_w} AND {$stat_top_w}",
+);
+$total_topics     = intval($total_topics_row['cnt'] ?? 0);
+
+$total_posts_row = $db->super_query(
+    "SELECT COUNT(*) as cnt FROM " . PREFIX . "_forum_posts p
+     INNER JOIN " . PREFIX . "_forum_topics t ON t.id = p.topic_id
+     INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
+     WHERE p.is_deleted=0 AND p.is_approved=1 AND t.is_deleted=0 AND t.is_approved=1 AND {$stat_cat_w} AND {$stat_top_w}",
+);
+$total_posts     = intval($total_posts_row['cnt'] ?? 0);
 
 $total_users_row = $db->super_query("SELECT COUNT(*) as cnt FROM " . USERPREFIX . "_users");
-$total_users     = intval($total_users_row['cnt']);
+$total_users     = intval($total_users_row['cnt'] ?? 0);
 
 $newest_user_row = $db->super_query("SELECT name FROM " . USERPREFIX . "_users ORDER BY user_id DESC LIMIT 1");
-$newest_user     = htmlspecialchars($newest_user_row['name'], ENT_QUOTES, 'UTF-8');
-$newest_user_url = $config['http_home_url'] . "user/" . urlencode($newest_user_row['name']) . "/";
-$newest_user_html = '<a href="' . $newest_user_url . '" class="font-bold text-blue-700 hover:underline">' . $newest_user . '</a>';
+$newest_name_raw = ($newest_user_row && !empty($newest_user_row['name'])) ? (string) $newest_user_row['name'] : '';
+$newest_user     = htmlspecialchars($newest_name_raw, ENT_QUOTES, 'UTF-8');
+$newest_user_url = $config['http_home_url'] . "user/" . urlencode($newest_name_raw) . "/";
+$newest_user_html = $newest_name_raw !== ''
+    ? '<a href="' . $newest_user_url . '" class="font-bold text-blue-700 hover:underline">' . $newest_user . '</a>'
+    : '—';
 
 $tpl->set("{online_summary}", sprintf($lang['forum_main_online_summary'], $online_members_count));
 $tpl->set("{online_list}",    $online_members_html);

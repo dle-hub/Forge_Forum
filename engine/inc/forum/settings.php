@@ -85,7 +85,7 @@ while ($row = $db->get_row()) {
 $cfg = array_merge($defaults, $settings);
 
 if (isset($_POST["save_settings"])) {
-    if ($_POST["user_hash"] !== $dle_login_hash) {
+    if (empty($_POST["user_hash"]) || !hash_equals((string) $dle_login_hash, (string) $_POST["user_hash"])) {
         msg("error", $lang['forum_set_csrf_title'], $lang['forum_set_csrf_desc']);
         return;
     }
@@ -113,11 +113,10 @@ if (isset($_POST["save_settings"])) {
         );
     }
 
-    $forum_cfg = array_merge($defaults, []);
-    $db->query("SELECT name, value FROM " . PREFIX . "_forum_settings");
-    while ($row = $db->get_row()) {
-        $forum_cfg[$row["name"]] = stripslashes($row["value"]);
+    if (function_exists("forum_clear_settings_cache")) {
+        forum_clear_settings_cache();
     }
+    $forum_cfg = function_exists("forum_get_settings") ? forum_get_settings($defaults, true) : $defaults;
     include_once DLEPlugins::Check(
         ENGINE_DIR . "/modules/forum/rank_helpers.php",
     );

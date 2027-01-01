@@ -34,7 +34,15 @@ function deleteNotif(id) {
     var row = document.getElementById('notif-row-' + id);
     if (!row) return;
 
-    fetch('{http_home_url}index.php?do=forum&action=notifications&subaction=delete&id=' + id)
+    var fd = new FormData();
+    fd.append('subaction', 'delete');
+    fd.append('id', id);
+    fd.append('user_hash', (typeof dle_login_hash !== 'undefined' ? dle_login_hash : '{dle_login_hash}'));
+
+    fetch('{http_home_url}index.php?do=forum&action=notifications', {
+        method: 'POST',
+        body: fd
+    })
         .then(function(r){ return r.json(); })
         .then(function(data) {
             if (data.success) {
@@ -58,7 +66,14 @@ function deleteNotif(id) {
 }
 
 function markAllNotifsRead() {
-    fetch('{http_home_url}index.php?do=forum&action=notifications&subaction=mark_all_read')
+    var fd = new FormData();
+    fd.append('subaction', 'mark_all_read');
+    fd.append('user_hash', (typeof dle_login_hash !== 'undefined' ? dle_login_hash : '{dle_login_hash}'));
+
+    fetch('{http_home_url}index.php?do=forum&action=notifications', {
+        method: 'POST',
+        body: fd
+    })
         .then(function(r){ return r.json(); })
         .then(function(data) {
             if (data.success) {

@@ -9,7 +9,6 @@ $lang = array_merge($lang, array (
     // Общие слова панели администратора
     'forum_admin_title'   => "Управление форумом",
     'forum_admin_subtitle'=> "Модульная панель управления",
-    'forum_access_denied' => "Доступ запрещён",
     'forum_no_perm'       => "У вас нет прав для просмотра этой страницы.",
 
     // Меню администратора
@@ -31,19 +30,10 @@ $lang = array_merge($lang, array (
     'forum_menu_settings'    => "Общие настройки",
 
     // Модуль общих настроек
-    'forum_set_csrf_title'         => "Ошибка безопасности",
-    'forum_set_csrf_desc'          => "Проверка CSRF не пройдена.",
-    'forum_set_success_title'      => "Успешно",
-    'forum_set_success_desc'       => "Настройки форума сохранены.",
-    'forum_set_on'                 => "Вкл.",
-    'forum_set_off'                => "Выкл.",
-    'forum_set_panel_title'        => "Общие настройки форума",
     'forum_set_search'             => "Поиск в настройках...",
     'forum_set_not_found'          => "Ничего не найдено",
-    'forum_set_save_btn'           => "Сохранить все настройки",
     
     // Отображение и пагинация
-    'forum_set_section_view'       => "Отображение и пагинация",
     'forum_set_section_theme'      => "Тема и оформление",
     'forum_set_theme_header'       => "Цвет заголовка карточки категории",
     'forum_set_theme_header_desc'  => "Цвет фона верхнего заголовка карточек категорий на главной странице форума и в категориях. Выберите цвет с помощью палитры или готовых пресетов.",
@@ -54,103 +44,24 @@ $lang = array_merge($lang, array (
     'forum_set_theme_dark'         => "Тёмная",
     'forum_set_theme_system'       => "Системная (авто)",
     'forum_set_theme_follow'       => "Как в теме (авто)",
-    'forum_set_tpp'                => "Тем на странице",
-    'forum_set_tpp_desc'           => "Количество тем, отображаемых на одной странице категории.",
-    'forum_set_ppp'                => "Сообщений на странице",
-    'forum_set_ppp_desc'           => "Количество сообщений, отображаемых на одной странице темы.",
-    'forum_set_hot'                => "Порог «горячей» темы",
-    'forum_set_hot_desc'           => "Темы с большим числом ответов получают метку «горячая».",
-    'forum_set_min_len'            => "Минимальная длина сообщения",
-    'forum_set_min_len_desc'       => "Минимальное количество символов в сообщении.",
-    'forum_set_max_len'            => "Максимальная длина сообщения",
-    'forum_set_max_len_desc'       => "Максимальное количество символов в сообщении.",
     
     // Баллы
-    'forum_set_section_points'     => "Баллы",
-    'forum_set_pt'                 => "Баллы за новую тему",
-    'forum_set_pt_desc'            => "Баллы, начисляемые при создании новой темы.",
-    'forum_set_pp'                 => "Баллы за сообщение",
-    'forum_set_pp_desc'            => "Баллы, начисляемые за ответ в теме.",
-    'forum_set_pl'                 => "Баллы за лайк",
-    'forum_set_pl_desc'            => "Баллы, начисляемые, когда сообщение получает лайк.",
     
     // Права и безопасность
-    'forum_set_section_perms'      => "Права и безопасность",
-    'forum_set_guest_view'         => "Просмотр гостями",
-    'forum_set_guest_view_desc'    => "Могут ли гости просматривать форум?",
-    'forum_set_guest_post'         => "Сообщения от гостей",
-    'forum_set_guest_post_desc'    => "Могут ли гости писать сообщения?",
-    'forum_set_approval'           => "Модерация сообщений",
-    'forum_set_approval_desc'      => "Должны ли новые сообщения проходить одобрение администратора?",
-    'forum_set_flood'              => "Защита от флуда (сек.)",
-    'forum_set_flood_desc'         => "Минимальный интервал между двумя сообщениями. 0 = без ограничения.",
-    'forum_set_link_min_posts'     => "Ограничение ссылок — мин. сообщений",
-    'forum_set_link_min_posts_desc'=> "Пользователи с меньшим числом сообщений не могут публиковать ссылки. 0 = без ограничения.",
-    'forum_set_link_min_points'    => "Ограничение ссылок — мин. баллов",
-    'forum_set_link_min_points_desc'=> "Пользователи с меньшим числом баллов не могут публиковать ссылки. 0 = без ограничения.",
     
     // Сообщения и редактор
-    'forum_set_section_editor'     => "Сообщения и редактор",
-    'forum_set_wysiwyg'            => "WYSIWYG-редактор",
-    'forum_set_wysiwyg_desc'       => "Использовать визуальный (WYSIWYG) редактор. Если выключено — обычный текст/BBCode.",
     'forum_set_editor_topic'       => "Редактор для тем / редактирования",
     'forum_set_editor_topic_desc'  => "Выберите Froala или TinyMCE для новых тем, редактирования сообщений и формы темы в панели администратора.",
     'forum_set_editor_reply'       => "Редактор для комментариев / ответов",
     'forum_set_editor_reply_desc'  => "Выберите Froala или TinyMCE для быстрого ответа на странице темы.",
-    'forum_set_upload_groups'      => "Редактор — группы с правом загрузки",
-    'forum_set_upload_groups_desc' => "Группы пользователей, которые могут загружать изображения через редактор (через запятую). По умолчанию: 1,2,3",
-    'forum_set_quotes'             => "Система цитирования",
-    'forum_set_quotes_desc'        => "Функция цитирования сообщений.",
-    'forum_set_quote_depth'        => "Макс. глубина цитирования",
-    'forum_set_quote_depth_desc'   => "Максимальный уровень вложенных цитат.",
-    'forum_set_mentions'           => "Система @упоминаний",
-    'forum_set_mentions_desc'      => "Упоминание пользователей и отправка уведомлений.",
     
     // Поднятие темы
-    'forum_set_section_bump'       => "Поднятие темы (Bump)",
-    'forum_set_bump_cooldown'      => "Интервал поднятия (часы)",
-    'forum_set_bump_cooldown_desc' => "Минимальное время ожидания перед повторным поднятием темы. 0 = без ограничения.",
-    'forum_set_bump_limit'         => "Дневной лимит поднятий",
-    'forum_set_bump_limit_desc'    => "Сколько тем пользователь может поднять за день.",
     
     // Вложения
-    'forum_set_section_attachments'=> "Файловые вложения",
-    'forum_set_att_mb'             => "Макс. размер файла (МБ)",
-    'forum_set_att_mb_desc'        => "Максимальный размер файловых вложений.",
-    'forum_set_att_count'          => "Макс. количество файлов",
-    'forum_set_att_count_desc'     => "Максимальное число файлов в одном сообщении.",
-    'forum_set_att_types'          => "Разрешённые типы",
-    'forum_set_att_types_desc'     => "Расширения файлов через запятую.",
-    'forum_set_att_groups'         => "Группы с правом загрузки",
-    'forum_set_att_groups_desc'    => "Группы пользователей, которые могут загружать файлы в быстром ответе (через запятую, напр.: 1,2,3,4).",
-    'forum_set_att_min_posts'      => "Мин. сообщений для загрузки",
-    'forum_set_att_min_posts_desc' => "Минимальное число сообщений на форуме, необходимое для загрузки файлов.",
-    'forum_set_att_limit'          => "Дневной лимит загрузок",
-    'forum_set_att_limit_desc'     => "Максимальное число файлов, которое пользователь может загрузить за день.",
     
     // Опросы
-    'forum_set_section_polls'      => "Настройки опросов",
-    'forum_set_polls'              => "Система опросов",
-    'forum_set_polls_desc'         => "Возможность добавлять опросы к темам.",
-    'forum_set_poll_opts'          => "Макс. вариантов",
-    'forum_set_poll_opts_desc'     => "Максимальное число вариантов в опросе.",
-    'forum_set_poll_sels'          => "Макс. выборов",
-    'forum_set_poll_sels_desc'     => "Сколько вариантов пользователь может отметить одновременно.",
-    'forum_set_poll_days'          => "Срок по умолчанию (дни)",
-    'forum_set_poll_days_desc'     => "Срок действия новых опросов по умолчанию.",
     
     // Функции
-    'forum_set_section_features'   => "Функции",
-    'forum_set_likes'              => "Система лайков",
-    'forum_set_likes_desc'         => "Возможность ставить лайки сообщениям.",
-    'forum_set_dislikes'           => "Система дизлайков",
-    'forum_set_dislikes_desc'      => "Возможность ставить дизлайки сообщениям.",
-    'forum_set_notifications'      => "Система уведомлений",
-    'forum_set_notifications_desc' => "Уведомления о новых ответах и лайках.",
-    'forum_set_subscriptions'      => "Система подписок",
-    'forum_set_subscriptions_desc' => "Возможность подписываться на темы.",
-    'forum_set_ranks'              => "Система званий",
-    'forum_set_ranks_desc'         => "Звания пользователей на основе баллов.",
 
     // Ошибки и уведомления
     'forum_error_title'            => "Ошибка",
@@ -161,7 +72,6 @@ $lang = array_merge($lang, array (
     'forum_select_category'        => "Пожалуйста, выберите категорию.",
     'forum_empty_title'            => "Заголовок темы не может быть пустым.",
     'forum_empty_text'             => "Текст сообщения не может быть пустым.",
-    'forum_flood_wait'             => "Пожалуйста, подождите %d секунд. (защита от флуда)",
     'forum_no_post_perm'           => "У вас нет прав для создания тем в этой категории.",
     'forum_topic_create_error'     => "Не удалось создать тему. Пожалуйста, попробуйте снова.",
     'forum_login_to_edit'          => "Для редактирования необходимо войти в систему.",
@@ -242,7 +152,6 @@ $lang = array_merge($lang, array (
     'forum_cat_icon_upload'        => "Загрузить изображение",
     'forum_cat_icon_fa_mode'       => "Font Awesome",
     'forum_cat_parent'             => "Родительская категория",
-    'forum_cat_not_found'          => "Категория не найдена",
     'forum_cat_posi'               => "Порядок",
     'forum_cat_perms'              => "Группы доступа",
     'forum_cat_perms_desc'         => "all = для всех, или 1,2,3",
@@ -306,7 +215,6 @@ $lang = array_merge($lang, array (
     'forum_topic_poll_days_desc'   => "0 — опрос без ограничения по времени.",
     'forum_topic_poll_status'      => "Статус опроса",
     'forum_topic_poll_multiple'    => "Множественный выбор",
-    'forum_topic_poll_closed'      => "Закрыть голосование",
     'forum_topic_poll_delete'      => "Полностью удалить опрос",
     'forum_topic_info'             => "Информация:",
     'forum_topic_access_desc'      => "Вы можете ограничить права чтения и записи для этой темы по группам. При выборе «По умолчанию» действуют права категории или общей системы.",
@@ -1225,7 +1133,6 @@ $lang = array_merge($lang, array (
     // Интерфейс страницы темы
     'forum_ui_posts_selected'         => "сообщений выбрано",
     'forum_ui_add_quotes'             => "Добавить цитаты",
-    'forum_ui_clear'                  => "Очистить",
     'forum_ui_viewing_suffix'         => "человек просматривают тему:",
     'forum_ui_quick_reply'            => "Быстрый ответ",
     'forum_ui_editor_reply_hint'      => "Пишите ответ через визуальный редактор",
@@ -1357,5 +1264,8 @@ $lang = array_merge($lang, array (
     'forum_ui_replies_label'          => "Ответы:",
     'forum_ui_views_label'            => "Просмотры:",
     'forum_ui_subscription'           => "Подписка:",
+    'forum_topic_th_author'            => "Автор",
+    'forum_topic_th_cat'               => "Категория",
+    'forum_cat_replies'                => "Ответы",
 ));
 

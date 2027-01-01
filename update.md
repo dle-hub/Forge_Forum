@@ -1,6 +1,34 @@
 # Forge Forum — Güncelleme Notları
 
-**Sürüm:** 1.3.0 — **Tarih:** 29.12.2026
+**Sürüm:** 1.3.1 — **Tarih:** 01.01.2027
+
+> **Güvenlik, DLE 22 uyumluluk ve mimari sertleştirme sürümü.** Konu bazlı erişim izinleri,
+> RSS/sitemap önbellek ve veri sızıntısı korumaları, tüm AJAX uçlarında aktif eklenti denetimi,
+> `DLELanguage`/`USERPREFIX` uyumu, ayar önbelleği ve temiz kurulum/kaldırma iyileştirmelerini içerir.
+
+---
+
+## 🔒 Güvenlik (P1)
+
+- **Konu bazlı erişim kontrolü (`access=3`) tüm giriş noktalarına yayıldı.** `permission_helpers.php` içine `forum_topic_access_level()`, `forum_topic_access_allowed()`, `forum_topic_can_reply()`, `forum_topic_access_where()` ve `forum_can_access_topic()` eklendi.
+- **Alıntı, beğeni, abonelik ve AJAX uçları sertleştirildi.** `forum_quote.php` artık konu erişimi, `is_approved` ve `[hide]`/`<dlehide>` temizliği uyguluyor. `forum_like.php` beğen → beğenme → beğen puan şişirme açığını kapatıyor, kategori/konu izni, silinme/onay durumu ve özellik anahtarlarını denetliyor. `forum_subscribe.php`, `forum_cat_subscribe.php`, `forum_rate.php`, `forum_solve.php`, `forum_best_answer.php`, `forum_read.php`, `forum_moderation.php`, `forum_approval.php`, `forum_trash.php` ve `forum_reports.php` konu/kategori yetki sınırları ve `hash_equals()` CSRF doğrulaması ile güçlendirildi.
+- **E-posta ve `@mention` bildirimlerinde yetki kontrolü.** Kısıtlı kategori/konuların içerik özeti yetkisiz veya yasaklı üyelere e-posta veya `@mention` bildirimi olarak gitmiyor; `Host` header spoofing kapatıldı. `email_helpers.php`, `init.php`
+- **RSS, Sitemap ve listeleme sızıntıları giderildi.** `feed.php`, `sitemap.php`, `search.php`, `category.php`, `tag.php`, `statistics.php` ve `topic.php` (benzer konular) konu erişim kurallarını uyguluyor. Giriş yapmış kullanıcı RSS çıktısı `Cache-Control: private, no-store, max-age=0` (misafirlerde `public, max-age=600` + `Vary: Cookie`) başlığıyla sunuluyor.
+- **Dosya yükleme ve SSRF koruması.** URL'den görsel yükleme DLE 22'nin yerel `\DleImages\RemoteFile::load()` sınıfına taşındı; parça yüklemeleri boyut sınırlı olarak `engine/cache/system/` altında tutuluyor; `DLEFiles::Delete()` yol öneki hatası düzeltildi; `editor_upload_groups` ve dosya uzantısı beyaz listesi denetimi eklendi. `forum_upload.class.php`, `engine/ajax/forum_upload.php`
+- **XSS ve anket güvenliği.** HTMLPurifier'daki `img[style]` bypass'ı, `edit.php` `</textarea>` breakout XSS, `topic.php` `DLESendPM`/IP `onclick` kaçışları, bildirim silmede POST+CSRF zorunluluğu ve anket çoklu oy koruması düzeltildi.
+
+## ⚙️ Mimari ve DLE 22 Uyumu (P2 & P3)
+
+- **Aktif eklenti kontrolü.** Tüm 17 `engine/ajax/forum_*.php` uç noktası `DLEPlugins::CheckIFActive('Forge Forum')` kontrolü yapıyor; eklenti devre dışı bırakıldığında `HTTP 403` JSON hatası döndürür.
+- **Çalışma zamanı şema sorguları kaldırıldı, ayar önbelleği eklendi.** `init.php` içindeki her istekte çalışan `SHOW COLUMNS` ve otomatik şema migrasyonları XML kurulum/güncelleme kancalarına (`phpinstall`/`phpupgrade`) taşındı. Forum ayarları DLE `get_vars`/`set_vars` önbelleğiyle okunur.
+- **`DLELanguage` ve `USERPREFIX` uyumu.** Dil seçimi ve çok dilli URL oluşturma DLE 22 `DLELanguage` / `DLEUrl` yapısına geçirildi; tüm kullanıcı ve grup sorguları tutarlı şekilde `USERPREFIX` kullanıyor.
+- **URL kural sırası ve XML sürüm sınırı.** `forge_forum.xml` içinde `<versioncompare>greater</versioncompare>` (`DLE >= 22.0`) ayarlandı; `forum_topic` (`.html`) kuralı `forum_topic_slash` (`/`) öncesine alınarak `.html/` yönlendirmesi giderildi. Kaldırma (`mysqldelete`/`phpdelete`) artık `forum_manual_rank_id` sütununu, `_email` (`forum`, `forum_cat`) şablonlarını, tüm `.lock` ve önbellek dosyalarını temizliyor.
+- **Editör ve yönetim paneli düzeltmeleri.** Froala'da misafir kullanıcılar için oluşan JS `SyntaxError` (`if (!)`) düzeltildi ve misafirlerde gereksiz editör yüklemesi kaldırıldı; `X-DLE-Discover` erken `409 classic` yanıtı, yapılandırma alt modüllerinde Grup 1 zorunluluğu, TLS doğrulamalı ve 6 saat önbellekli GitHub sürüm denetimi ve JS/DOM kaçışları eklendi.
+- **UTF-8 BOM ve dil dosyaları.** `engine/inc` altındaki 5 dosyadan UTF-8 BOM kaldırıldı; Türkçe, İngilizce ve Rusça `forum.lng` dosyalarındaki tekrar eden anahtarlar temizlendi ve eksik anahtarlar eşitlendi (üç dilde 1.144 anahtar, 0 tekrar).
+
+---
+
+## v1.3.0 — 29.12.2026
 
 > **DLE 22 uyumluluk sürümü.** Bu sürümün tamamı DataLife Engine 22.0 yönetim paneli
 > ve ön yüz altyapısına uyarlanmıştır (`dleversion` 22.0). Ön yüz özelliklerinde 1.2.0

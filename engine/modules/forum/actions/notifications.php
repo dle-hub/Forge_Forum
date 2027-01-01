@@ -20,20 +20,33 @@ if (!$is_logged) {
 
 $uid = intval($member_id['user_id']);
 
-// 2. AJAX Alt Eylemler
-$subaction = isset($_GET['subaction']) ? totranslit($_GET['subaction']) : '';
+// 2. AJAX Alt Eylemler (POST + CSRF korumalı)
+$subaction = isset($_REQUEST['subaction']) ? totranslit($_REQUEST['subaction']) : '';
 
-if ($subaction === 'delete') {
-    $notif_id = intval($_GET['id']);
-    $db->query("DELETE FROM " . PREFIX . "_forum_notifs WHERE id = '{$notif_id}' AND user_id = '{$uid}'");
-    header('Content-Type: application/json');
-    echo json_encode(['success' => true]);
-    exit;
-}
+if ($subaction === 'delete' || $subaction === 'mark_all_read') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+        exit;
+    }
+    $req_hash = (string) ($_POST['user_hash'] ?? '');
+    if ($req_hash === '' || !hash_equals((string) $dle_login_hash, $req_hash)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => $lang['forum_csrf_title'] ?? 'CSRF']);
+        exit;
+    }
 
-if ($subaction === 'mark_all_read') {
+    if ($subaction === 'delete') {
+        $notif_id = intval($_POST['id'] ?? 0);
+        if ($notif_id > 0) {
+            $db->query("DELETE FROM " . PREFIX . "_forum_notifs WHERE id = '{$notif_id}' AND user_id = '{$uid}'");
+        }
+        echo json_encode(['success' => true]);
+        exit;
+    }
+
     $db->query("UPDATE " . PREFIX . "_forum_notifs SET is_read = 1 WHERE user_id = '{$uid}'");
-    header('Content-Type: application/json');
     echo json_encode(['success' => true]);
     exit;
 }
@@ -45,13 +58,17 @@ $forum_speedbar[''] = $lang['forum_notif_breadcrumb'];
 
 
 
-// Son 50 bildirimi çek
+// Son 50 bildirimi çek (yalnızca erişilebilir, silinmemiş ve onaylı konular)
+$notif_cat_where = forum_cat_access_where("c");
+$notif_topic_where = forum_topic_access_where("t");
 $db->query("
     SELECT n.*, u.name as sender_name, t.title as topic_title, t.alt_name as topic_alt
     FROM " . PREFIX . "_forum_notifs n
     LEFT JOIN " . USERPREFIX . "_users u ON u.user_id = n.from_user
-    LEFT JOIN " . PREFIX . "_forum_topics t ON t.id = n.topic_id
-    WHERE n.user_id = '{$uid}'
+    INNER JOIN " . PREFIX . "_forum_topics t ON t.id = n.topic_id
+    INNER JOIN " . PREFIX . "_forum_cats c ON c.id = t.cat_id
+    WHERE n.user_id = '{$uid}' AND t.is_deleted = 0 AND t.is_approved = 1
+          AND {$notif_cat_where} AND {$notif_topic_where}
     ORDER BY n.date DESC LIMIT 50
 ");
 
@@ -75,10 +92,7 @@ foreach ($notif_rows as $n) {
     $tpl2->set("{topic_title}", htmlspecialchars(stripslashes($n['topic_title']), ENT_QUOTES, 'UTF-8'));
     $tpl2->set("{date}", $n['date']);
     
-    $notif_url = $config['http_home_url'] . 'forum/topic/' . $n['topic_id'] . '-' . $n['topic_alt'] . '.html';
-    if (intval($n['post_id']) > 0) {
-        $notif_url .= '#post-' . intval($n['post_id']);
-    }
+    $notif_url = forum_topic_post_url(intval($n['topic_id']), $n['topic_alt'] ?? '', intval($n['post_id']));
     $tpl2->set("{notif_url}", $notif_url);
 
     // Tip blokları
@@ -118,6 +132,7 @@ forum_set_ui_lang($tpl, $lang);
 $tpl->set("{forum_breadcrumb}", "{forum_breadcrumb}");
 $tpl->set("{notification_rows}", $rows_html ?: '<div class="p-8 text-center text-gray-400 text-sm">' . $lang['forum_notif_empty'] . '</div>');
 $tpl->set("{http_home_url}", $config["http_home_url"]);
+$tpl->set("{dle_login_hash}", $dle_login_hash);
 
 $tpl->compile("content");
 $tpl->clear();

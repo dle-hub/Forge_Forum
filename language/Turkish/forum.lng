@@ -9,7 +9,6 @@ $lang = array_merge($lang, array (
     // Admin Paneli Ortak Kelimeler
     'forum_admin_title'   => "Forum Yönetimi",
     'forum_admin_subtitle'=> "Modüler Yönetim Paneli",
-    'forum_access_denied' => "Erişim Reddedildi",
     'forum_no_perm'       => "Bu sayfayı görüntüleme yetkiniz yok.",
 
     // Admin Menü
@@ -31,19 +30,10 @@ $lang = array_merge($lang, array (
     'forum_menu_settings'    => "Genel Ayarlar",
 
     // Genel Ayarlar Modülü
-    'forum_set_csrf_title'         => "Güvenlik Hatası",
-    'forum_set_csrf_desc'          => "CSRF doğrulaması başarısız oldu.",
-    'forum_set_success_title'      => "Başarılı",
-    'forum_set_success_desc'       => "Forum ayarları kaydedildi.",
-    'forum_set_on'                 => "Açık",
-    'forum_set_off'                => "Kapalı",
-    'forum_set_panel_title'        => "Forum Genel Ayarları",
     'forum_set_search'             => "Ayarlarda ara...",
     'forum_set_not_found'          => "Sonuç bulunamadı",
-    'forum_set_save_btn'           => "Tüm Ayarları Kaydet",
     
     // Görüntüleme & Sayfalama
-    'forum_set_section_view'       => "Görüntüleme & Sayfalama",
     'forum_set_section_theme'      => "Tema & Görünüm",
     'forum_set_theme_header'       => "Kategori Kart Başlık Rengi",
     'forum_set_theme_header_desc'  => "Forum ana sayfa ve kategori kartlarının üst başlık arka plan rengi. Renk seçiciden veya hazır paletten seçebilirsiniz.",
@@ -54,103 +44,24 @@ $lang = array_merge($lang, array (
     'forum_set_theme_dark'         => "Koyu (Dark)",
     'forum_set_theme_system'       => "Sistem (Otomatik)",
     'forum_set_theme_follow'       => "Tema ile aynı (Otomatik)",
-    'forum_set_tpp'                => "Sayfa Başına Konu",
-    'forum_set_tpp_desc'           => "Kategori sayfasında bir sayfada gösterilecek konu sayısı.",
-    'forum_set_ppp'                => "Sayfa Başına Mesaj",
-    'forum_set_ppp_desc'           => "Konu içinde bir sayfada gösterilecek mesaj sayısı.",
-    'forum_set_hot'                => "Hot Topic Cevap Sayısı",
-    'forum_set_hot_desc'           => "Bu sayıdan fazla cevap alan konular \"sıcak\" işareti alır.",
-    'forum_set_min_len'            => "Minimum Mesaj Uzunluğu",
-    'forum_set_min_len_desc'       => "Bir mesajın en az kaç karakter olması gerektiği.",
-    'forum_set_max_len'            => "Maksimum Mesaj Uzunluğu",
-    'forum_set_max_len_desc'       => "Bir mesaj en fazla kaç karakter olabilir.",
     
     // Puanlama
-    'forum_set_section_points'     => "Puanlama",
-    'forum_set_pt'                 => "Konu Açma Puanı",
-    'forum_set_pt_desc'            => "Yeni konu açıldığında kazanılacak puan.",
-    'forum_set_pp'                 => "Mesaj Puanı",
-    'forum_set_pp_desc'            => "Cevap yazıldığında kazanılacak puan.",
-    'forum_set_pl'                 => "Beğeni Puanı",
-    'forum_set_pl_desc'            => "Mesajı beğenildiğinde kazanılacak puan.",
     
     // İzinler & Güvenlik
-    'forum_set_section_perms'      => "İzinler & Güvenlik",
-    'forum_set_guest_view'         => "Misafir Görüntüleme",
-    'forum_set_guest_view_desc'    => "Misafir kullanıcılar forumu görebilir mi?",
-    'forum_set_guest_post'         => "Misafir Mesaj Yazma",
-    'forum_set_guest_post_desc'    => "Misafir kullanıcılar mesaj yazabilir mi?",
-    'forum_set_approval'           => "Mesaj Onayı",
-    'forum_set_approval_desc'      => "Yeni mesajlar admin onayından geçsin mi?",
-    'forum_set_flood'              => "Flood Kontrolü (sn)",
-    'forum_set_flood_desc'         => "İki mesaj arası minimum bekleme süresi. 0 = kontrol yok.",
-    'forum_set_link_min_posts'     => "Link Kısıtı - Min. Mesaj",
-    'forum_set_link_min_posts_desc'=> "Bu sayıdan az mesajı olan kullanıcılar link paylaşamaz. 0 = kısıtlama yok.",
-    'forum_set_link_min_points'    => "Link Kısıtı - Min. Puan",
-    'forum_set_link_min_points_desc'=> "Bu puandan az puanı olan kullanıcılar link paylaşamaz. 0 = kısıtlama yok.",
     
     // Mesaj & Editör
-    'forum_set_section_editor'     => "Mesaj & Editör",
-    'forum_set_wysiwyg'            => "WYSIWYG Editör",
-    'forum_set_wysiwyg_desc'       => "Görsel (WYSIWYG) editörü kullan. Kapalı olursa düz metin/BBCode kullanılır.",
     'forum_set_editor_topic'       => "Konu ekleme / düzenleme editörü",
     'forum_set_editor_topic_desc'  => "Yeni konu, mesaj düzenleme ve admin panelindeki konu formu için Froala veya TinyMCE seçin.",
     'forum_set_editor_reply'       => "Yorum / cevap editörü",
     'forum_set_editor_reply_desc'  => "Konu sayfasındaki hızlı cevap kutusu için Froala veya TinyMCE seçin.",
-    'forum_set_upload_groups'      => "Editör - Upload İzinli Gruplar",
-    'forum_set_upload_groups_desc' => "Editörden resim yükleyebilecek kullanıcı grupları (virgülle ayırın). Varsayılan: 1,2,3",
-    'forum_set_quotes'             => "Alıntı Sistemi",
-    'forum_set_quotes_desc'        => "Mesaj alıntılama özelliği.",
-    'forum_set_quote_depth'        => "Maks. Alıntı Derinliği",
-    'forum_set_quote_depth_desc'   => "İç içe alıntı (quote) maksimum seviyesi.",
-    'forum_set_mentions'           => "@Mention Sistemi",
-    'forum_set_mentions_desc'      => "Kullanıcı etiketleme ve bildirim gönderme.",
     
     // Bump
-    'forum_set_section_bump'       => "Konu Yükseltme (Bump)",
-    'forum_set_bump_cooldown'      => "Bump Bekleme (saat)",
-    'forum_set_bump_cooldown_desc' => "Konu yükseltmek için minimum bekleme süresi. 0 = sınırsız.",
-    'forum_set_bump_limit'         => "Günlük Bump Limiti",
-    'forum_set_bump_limit_desc'    => "Bir kullanıcı günde en fazla kaç konu yükseltebilir.",
     
     // Dosya
-    'forum_set_section_attachments'=> "Dosya Ekleri",
-    'forum_set_att_mb'             => "Maks. Dosya Boyutu (MB)",
-    'forum_set_att_mb_desc'        => "Dosya ekleri için maksimum boyut.",
-    'forum_set_att_count'          => "Maks. Dosya Sayısı",
-    'forum_set_att_count_desc'     => "Bir mesaja eklenebilecek maksimum dosya sayısı.",
-    'forum_set_att_types'          => "İzin Verilen Türler",
-    'forum_set_att_types_desc'     => "Virgülle ayrılmış dosya uzantıları.",
-    'forum_set_att_groups'         => "Yükleme Yetkili Gruplar",
-    'forum_set_att_groups_desc'    => "Hızlı cevapta dosya yükleyebilecek kullanıcı grupları (virgülle ayırın, örn: 1,2,3,4).",
-    'forum_set_att_min_posts'      => "Yükleme İçin Min. Mesaj",
-    'forum_set_att_min_posts_desc' => "Dosya yükleyebilmek için kullanıcının sahip olması gereken minimum forum mesaj sayısı.",
-    'forum_set_att_limit'          => "Günlük Yükleme Limiti",
-    'forum_set_att_limit_desc'     => "Bir kullanıcının günde yükleyebileceği maksimum dosya sayısı.",
     
     // Anket
-    'forum_set_section_polls'      => "Anket Ayarları",
-    'forum_set_polls'              => "Anket Sistemi",
-    'forum_set_polls_desc'         => "Konulara anket ekleme özelliği.",
-    'forum_set_poll_opts'          => "Maks. Seçenek",
-    'forum_set_poll_opts_desc'     => "Bir ankette en fazla kaç seçenek olabilir.",
-    'forum_set_poll_sels'          => "Maks. Seçim",
-    'forum_set_poll_sels_desc'     => "Kullanıcı en fazla kaç seçenek işaretleyebilir.",
-    'forum_set_poll_days'          => "Varsayılan Süre (gün)",
-    'forum_set_poll_days_desc'     => "Yeni anketler için varsayılan süre.",
     
     // Özellikler
-    'forum_set_section_features'   => "Özellikler",
-    'forum_set_likes'              => "Beğeni Sistemi",
-    'forum_set_likes_desc'         => "Mesajları beğenme özelliği.",
-    'forum_set_dislikes'           => "Dislike Sistemi",
-    'forum_set_dislikes_desc'      => "Mesajları olumsuz oylama özelliği.",
-    'forum_set_notifications'      => "Bildirim Sistemi",
-    'forum_set_notifications_desc' => "Yeni cevap ve beğeni bildirimleri.",
-    'forum_set_subscriptions'      => "Abonelik Sistemi",
-    'forum_set_subscriptions_desc' => "Konuları takip etme özelliği.",
-    'forum_set_ranks'              => "Rütbe Sistemi",
-    'forum_set_ranks_desc'         => "Puan tabanlı kullanıcı rütbeleri.",
 
     // Hatalar ve Bildirimler (Errors & Notifications)
     'forum_error_title'            => "Hata",
@@ -161,7 +72,6 @@ $lang = array_merge($lang, array (
     'forum_select_category'        => "Lütfen bir kategori seçin.",
     'forum_empty_title'            => "Konu başlığı boş olamaz.",
     'forum_empty_text'             => "Mesaj içeriği boş olamaz.",
-    'forum_flood_wait'             => "Lütfen %d saniye bekleyin. (Flood koruması)",
     'forum_no_post_perm'           => "Bu kategoride konu açma yetkiniz yok.",
     'forum_topic_create_error'     => "Konu oluşturulamadı. Lütfen tekrar deneyin.",
     'forum_login_to_edit'          => "Düzenleme için giriş yapmalısınız.",
@@ -242,7 +152,6 @@ $lang = array_merge($lang, array (
     'forum_cat_icon_upload'        => "Resim yükle",
     'forum_cat_icon_fa_mode'       => "Font Awesome",
     'forum_cat_parent'             => "Üst Kategori",
-    'forum_cat_not_found'          => "Kategori bulunamadı",
     'forum_cat_posi'               => "Sıralama",
     'forum_cat_perms'              => "Yetki Grupları",
     'forum_cat_perms_desc'         => "all = herkese açık, veya 1,2,3",
@@ -306,7 +215,6 @@ $lang = array_merge($lang, array (
     'forum_topic_poll_days_desc'   => "0 ise anket süresiz açık kalır.",
     'forum_topic_poll_status'      => "Anket Durumu",
     'forum_topic_poll_multiple'    => "Çoklu Seçim",
-    'forum_topic_poll_closed'      => "Oylamaya Kapat",
     'forum_topic_poll_delete'      => "Anketi Tamamen Sil",
     'forum_topic_info'             => "Bilgi:",
     'forum_topic_access_desc'      => "Bu konuya özel grup bazlı okuma ve yazma izinlerini sınırlandırabilirsiniz. Varsayılan seçilirse kategorinin veya genel sistemin grup izinleri geçerli olur.",
@@ -1225,7 +1133,6 @@ $lang = array_merge($lang, array (
     // Konu sayfası arayüzü
     'forum_ui_posts_selected'         => "mesaj seçildi",
     'forum_ui_add_quotes'             => "Alıntıları Ekle",
-    'forum_ui_clear'                  => "Temizle",
     'forum_ui_viewing_suffix'         => "kişi bu konuyu görüntülüyor:",
     'forum_ui_quick_reply'            => "Hızlı Cevap Yaz",
     'forum_ui_editor_reply_hint'      => "Görsel düzenleyici ile cevap yazın",
@@ -1357,6 +1264,9 @@ $lang = array_merge($lang, array (
     'forum_ui_replies_label'          => "Cevap:",
     'forum_ui_views_label'            => "Görüntüleme:",
     'forum_ui_subscription'           => "Abonelik:",
+    'forum_topic_th_author'            => "Yazar",
+    'forum_topic_th_cat'               => "Kategori",
+    'forum_cat_replies'                => "Cevaplar",
 ));
 
 

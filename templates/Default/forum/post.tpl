@@ -21,9 +21,9 @@
                 {avatar}
             </div>
             
-            <!-- Username with online indicator -->
+            <!-- Username -->
             <div class="forum-author-name">
-                {p_name} <span class="forum-online-dot" title="{forum_ui_online}"></span>
+                {p_name}
             </div>
             
             <!-- Owner Badge -->
@@ -63,6 +63,9 @@
             <div class="forum-post-body forum-post-content fr-view">
                 {p_text}
             </div>
+            [p-has-signature]
+            <div class="forum-post-signature">{p_signature}</div>
+            [/p-has-signature]
             
             <!-- IP Adresi — sadece admin/mod görür -->
             [group=1,2]
