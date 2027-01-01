@@ -277,39 +277,55 @@ if ($subaction == 'edit' && $poll_id > 0) {
                 $posi++;
             }
         } else {
-            // Geriye dönük düz metin gönderimi: önce tam metin eşleşmesiyle ID ve oyları koru
-            $matched_ids = [];
-            $posi = 0;
-            foreach ($new_lines as $text) {
-                $norm = function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
-                $found_id = 0;
+            // Geriye dönük düz metin gönderimi: birebir eşleşenleri koru; kalan eski=yeni ise sırayla eşleştir (rename)
+            $norm_fn = function ($s) {
+                $s = trim((string) $s);
+                return function_exists('mb_strtolower') ? mb_strtolower($s, 'UTF-8') : strtolower($s);
+            };
+            $matched_old = [];
+            $new_to_old = [];
+            foreach ($new_lines as $idx => $text) {
+                $norm = $norm_fn($text);
                 foreach ($existing_by_id as $oid => $erow) {
-                    if (isset($matched_ids[$oid])) continue;
-                    $enorm = function_exists('mb_strtolower')
-                        ? mb_strtolower(trim(stripslashes((string) $erow['text'])), 'UTF-8')
-                        : strtolower(trim(stripslashes((string) $erow['text'])));
-                    if ($enorm === $norm) {
-                        $found_id = $oid;
+                    if (isset($matched_old[$oid])) continue;
+                    if ($norm_fn(stripslashes((string) $erow['text'])) === $norm) {
+                        $matched_old[$oid] = true;
+                        $new_to_old[$idx] = $oid;
                         break;
                     }
                 }
+            }
+            $unmatched_old_ids = [];
+            foreach ($existing_by_id as $oid => $erow) {
+                if (!isset($matched_old[$oid])) {
+                    $unmatched_old_ids[] = $oid;
+                }
+            }
+            $unmatched_new_indices = [];
+            foreach ($new_lines as $idx => $text) {
+                if (!isset($new_to_old[$idx])) {
+                    $unmatched_new_indices[] = $idx;
+                }
+            }
+            if (count($unmatched_old_ids) > 0 && count($unmatched_old_ids) === count($unmatched_new_indices)) {
+                foreach ($unmatched_new_indices as $k => $idx) {
+                    $oid = $unmatched_old_ids[$k];
+                    $matched_old[$oid] = true;
+                    $new_to_old[$idx] = $oid;
+                }
+                $unmatched_old_ids = [];
+            }
+            foreach ($unmatched_old_ids as $oid) {
+                $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id='{$poll_id}' AND option_id='{$oid}'");
+                $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id='{$oid}' AND poll_id='{$poll_id}'");
+            }
+            foreach ($new_lines as $posi => $text) {
                 $safe_text = $db->safesql($text);
-                if ($found_id > 0) {
-                    $matched_ids[$found_id] = true;
-                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET text='{$safe_text}', posi='{$posi}' WHERE id='{$found_id}' AND poll_id='{$poll_id}'");
+                if (isset($new_to_old[$posi])) {
+                    $oid = intval($new_to_old[$posi]);
+                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET text='{$safe_text}', posi='{$posi}' WHERE id='{$oid}' AND poll_id='{$poll_id}'");
                 } else {
                     $db->query("INSERT INTO " . PREFIX . "_forum_poll_options (poll_id, text, votes, posi) VALUES ('{$poll_id}', '{$safe_text}', '0', '{$posi}')");
-                }
-                $posi++;
-            }
-            foreach ($existing_by_id as $oid => $erow) {
-                if (isset($matched_ids[$oid])) continue;
-                if (intval($erow['votes']) === 0) {
-                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_votes WHERE poll_id='{$poll_id}' AND option_id='{$oid}'");
-                    $db->query("DELETE FROM " . PREFIX . "_forum_poll_options WHERE id='{$oid}' AND poll_id='{$poll_id}'");
-                } else {
-                    $db->query("UPDATE " . PREFIX . "_forum_poll_options SET posi='{$posi}' WHERE id='{$oid}' AND poll_id='{$poll_id}'");
-                    $posi++;
                 }
             }
         }
